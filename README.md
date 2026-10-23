@@ -21,6 +21,20 @@ staged deployment strategy.
 - [ ] A deployment strategy (canary releasing or "big flip")
 - [ ] Deployment in a container
 
+## Git workflow
+
+- `dev` is the default and integration branch. Every feature branch is cut from it and
+  merges back by pull request.
+- Each feature starts as an assigned issue. Its branch is named `<type>/<issue>-<slug>`,
+  for example `feat/12-order-metrics`, and its pull request closes the issue.
+- Release branches, `release/<version>`, are cut from `dev`, trigger the release pipeline,
+  and merge into `main`.
+- `main` holds production releases and only takes merges from release branches.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/)
+  (`type(scope): summary`) and stay small and incremental.
+- Pull requests merge with a merge commit, so each incremental commit stays in history.
+  Squash and rebase merging are disabled, and merged branches are deleted.
+
 ## License
 
 Original work in this repository is under the [MIT License](LICENSE).
