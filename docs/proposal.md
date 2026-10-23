@@ -2,7 +2,11 @@
 
 A DevOps project, Fall 2026
 
-Team: Akshay Dongare, a team of one
+## Team
+
+- Akshay Dongare: area of depth, Robust Runtime Monitoring
+
+The team has one member, who owns the project's one area of depth.
 
 ## Application
 
@@ -10,7 +14,7 @@ The pipeline builds, tests, and deploys a small coffee ordering app: a REST API
 with tests, mocked data, and order tracking, served on port 3000. The app's source arrives on
 October 26, and the lint and test tools are pinned to its stack then.
 
-## Area of depth: robust runtime monitoring
+## Area of depth: Robust Runtime Monitoring
 
 Production releases go out as canaries, and runtime metrics decide whether each canary is
 promoted or rolled back.
