@@ -137,16 +137,29 @@ def query(base_url: str, promql: str, timeout: float = 10.0) -> dict[str, float]
     return {s["metric"].get("track", ""): float(s["value"][1]) for s in body["data"]["result"]}
 
 
+COUNT = 'http_request_duration_seconds_count{{job="app"{extra}}}[{window}]'
+REQUESTS_QUERY = "sum by (track) (increase(" + COUNT + "))"
+# A track with no 5xx series is absent here and counts as 0 errors in collect().
+ERRORS_QUERY = "sum by (track) (increase(" + COUNT.replace("{extra}", ', status=~"5.."') + "))"
+P95_QUERY = (
+    'histogram_quantile(0.95, sum by (track, le) '
+    '(rate(http_request_duration_seconds_bucket{{job="app"}}[{window}])))'
+)
+
+
 def collect(base_url: str, window: str) -> dict[str, TrackStats]:
-    """Average each track's recording rules over the window. A track without traffic is absent."""
-    seconds = window_seconds(window)
-    rps = query(base_url, f"avg_over_time(track:http_requests:rate1m[{window}])")
-    errors = query(base_url, f"avg_over_time(track:http_request_error_ratio:rate1m[{window}])")
-    p95 = query(base_url, f"avg_over_time(track:http_request_duration_seconds:p95_1m[{window}])")
+    """Judge each track over the whole window from the raw counters, weighted by requests.
+
+    Averaging the 1-minute ratio rules would turn one quiet minute's 0/0 into a NaN window.
+    """
+    window_seconds(window)
+    requests = query(base_url, REQUESTS_QUERY.format(extra="", window=window))
+    errors = query(base_url, ERRORS_QUERY.format(window=window))
+    p95 = query(base_url, P95_QUERY.format(window=window))
     return {
-        track: TrackStats(rps[track] * seconds, errors.get(track, math.nan), p95.get(track, math.nan))
-        for track in ("stable", "canary")
-        if track in rps
+        track: TrackStats(n, errors.get(track, 0.0) / n if n > 0 else math.nan, p95.get(track, math.nan))
+        for track, n in requests.items()
+        if track in ("stable", "canary")
     }
 
 

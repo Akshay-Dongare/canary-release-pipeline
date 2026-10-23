@@ -53,8 +53,11 @@ track and sends them, with resolutions, to Discord.
 ## Canary gate
 
 [`scripts/canary_gate.py`](../scripts/canary_gate.py) decides each release once the canary
-has served traffic. It averages the per-track recording rules over the analysis window
-(5 minutes by default) and rolls the canary back when any rule fails:
+has served traffic. Over the analysis window (5 minutes by default) it takes each track's
+request count and 5xx count as increases of the histogram's `_count` series, and its p95 from
+the window's bucket rates, so every figure is weighted by requests. The 1-minute recording rules
+feed the dashboard and alerts, but averaging them would turn one quiet minute's 0/0 into a NaN
+window. The gate rolls the canary back when any rule fails:
 
 - The canary's error ratio is above 5%, or more than 1 percentage point above stable's.
 - The canary's p95 latency is above 500ms, or above stable's p95 plus 20% plus 25ms. The
@@ -66,6 +69,11 @@ unreachable or stable has no baseline. The deploy job rolls back on any non-zero
 missing measurement never promotes a release. The decision also goes to the `decision` step
 output and the job summary. Thresholds and the window are flags; `--help` lists them with their
 defaults. The script needs Python 3.9 or newer and only the standard library.
+
+Every canary reports under the same `track="canary"` label, so the window must not reach back
+before the current canary started, or a recently rolled-back canary's errors count against it.
+The deploy job therefore starts the canary, waits at least one full window, and only then runs
+the gate.
 
 ```bash
 scripts/canary_gate.py --prometheus http://localhost:9090 --window 5m
