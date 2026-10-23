@@ -59,3 +59,35 @@ A GitHub-hosted runner cannot reach them, so each VM runs a self-hosted runner t
 out to GitHub, and deploy jobs run there with no inbound port opened. The Ansible control node
 bootstraps both VMs over SSH: it installs Docker, opens the app ports in nftables, and
 registers the runners.
+
+## Required elements
+
+- **GitHub Actions:** CI, release, and deploy workflows.
+- **A linting step** and **a testing step:** the CI workflow, on every pull request.
+- **Secret management through GitHub:** the registry token, runner registration token,
+  webhook URL, and Grafana admin password are GitHub secrets.
+- **An Ansible playbook to configure a staging / test environment:** the same playbook
+  configures production.
+- **Branch protection rules:** `main`, `dev`, and `release/*` require a pull request and block
+  force pushes and deletion. CI checks become required once the CI workflow exists.
+- **A release branch trigger:** the release workflow runs on push to `release/*`.
+- **A deployment strategy:** canary releasing, gated on metrics.
+- **Deployment in a container:** Docker Compose on both VMs, with images from GitHub
+  Container Registry.
+
+## Tools
+
+GitHub Actions, GitHub Container Registry, Ansible, Docker and Docker Compose, nginx,
+Prometheus, Grafana, Alertmanager, k6.
+
+## Risks
+
+- **VM reservations are ephemeral.** Hosts are reimaged and change address between
+  reservations, so the playbook provisions from a fresh image and the runners re-register
+  each time.
+- **Only ports 22 and 3389 are open.** Grafana and Prometheus are reached through an SSH
+  tunnel rather than a public port.
+- **The app's stack is unknown until October 26.** The design names the lint and test stages
+  but not their tools until then.
+- **GitHub-hosted runners.** If the GitHub enterprise does not provide them for this
+  repository, CI moves to the self-hosted runners too.
