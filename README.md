@@ -39,11 +39,16 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [ ] A linting step
 - [ ] A testing step
 - [ ] Secret management through GitHub
-- [ ] An Ansible playbook to configure a staging / test environment
+- [x] An Ansible playbook to configure a staging / test environment
 - [x] Branch protection rules
 - [x] A release branch trigger
 - [ ] A deployment strategy (canary releasing or "big flip")
 - [ ] Deployment in a container
+
+## Infrastructure
+
+Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
+configures both; [`ansible/README.md`](ansible/README.md) covers the steps for each reservation.
 
 ## Git workflow
 
