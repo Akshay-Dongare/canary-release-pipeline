@@ -61,11 +61,11 @@ Drawn in draw.io. The source is
    and p95 latency per track, Grafana shows them, and Alertmanager sends notifications. The
    canary decision in step 3 reads these recording rules.
 
-The VMs are short-lived reservations on a shared VM host, which admit SSH only from the machine that reserved them.
-A GitHub-hosted runner cannot reach them, so each VM runs a self-hosted runner that connects
-out to GitHub, and deploy jobs run there with no inbound port opened. The Ansible control node
-bootstraps both VMs over SSH: it installs Docker, opens the app ports in nftables, and
-registers the runners.
+The VMs are short-lived reservations on a shared VM host, whose firewall admits SSH only from the address that
+clicked Connect for the reservation. A GitHub-hosted runner cannot reach them, so each VM runs
+a self-hosted runner that connects out to GitHub, and deploy jobs run there with no inbound
+port opened. The Ansible control node bootstraps both VMs over SSH: it installs Docker, opens
+the app ports in nftables, and registers the runners.
 
 ## Required elements
 
