@@ -1,0 +1,93 @@
+---
+# Registers a GitHub Actions runner on each VM; run from the control node with --ask-become-pass.
+# The registration token comes from the control node's gh, logged in as the repository admin.
+- name: Register self-hosted GitHub Actions runners
+  hosts: vms
+  become: true
+  vars:
+    repository: Akshay-Dongare/canary-release-pipeline
+    runner_version: "2.338.1"
+    runner_sha256: 08e9ccb3604d2462c24b5e33604dc30810296ca15cc65f23cffd4317eb144c37
+    runner_user: gh-runner
+    runner_dir: /home/gh-runner/actions-runner
+    runner_labels: "{{ (group_names | intersect(['staging', 'production'])) + ['vm'] }}"
+  tasks:
+    - name: Create the runner directory
+      ansible.builtin.file:
+        path: "{{ runner_dir }}"
+        state: directory
+        owner: "{{ runner_user }}"
+        group: "{{ runner_user }}"
+        mode: "0750"
+
+    - name: Download the runner, checking its published SHA-256
+      ansible.builtin.get_url:
+        url: "https://github.com/actions/runner/releases/download/v{{ runner_version }}/actions-runner-linux-x64-{{ runner_version }}.tar.gz"
+        dest: "{{ runner_dir }}/actions-runner-{{ runner_version }}.tar.gz"
+        checksum: "sha256:{{ runner_sha256 }}"
+        owner: "{{ runner_user }}"
+        group: "{{ runner_user }}"
+        mode: "0640"
+
+    - name: Unpack the runner
+      ansible.builtin.unarchive:
+        src: "{{ runner_dir }}/actions-runner-{{ runner_version }}.tar.gz"
+        dest: "{{ runner_dir }}"
+        remote_src: true
+        owner: "{{ runner_user }}"
+        group: "{{ runner_user }}"
+        creates: "{{ runner_dir }}/config.sh"
+
+    - name: Install the runner's system dependencies
+      ansible.builtin.shell: ./bin/installdependencies.sh && touch .dependencies-installed
+      args:
+        chdir: "{{ runner_dir }}"
+        creates: "{{ runner_dir }}/.dependencies-installed"
+
+    - name: Check whether the runner is registered
+      ansible.builtin.stat:
+        path: "{{ runner_dir }}/.runner"
+      register: registration
+
+    # The VM image's sudo rule covers root only, and config.sh refuses root, so root drops to the runner user.
+    - name: Register the runner with the repository
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - "{{ runner_user }}"
+          - --
+          - env
+          - "HOME=/home/{{ runner_user }}"
+          - ./config.sh
+          - --unattended
+          - --replace
+          - --url
+          - "https://github.com/{{ repository }}"
+          - --token
+          - "{{ lookup('ansible.builtin.pipe', 'gh api -X POST repos/' ~ repository ~ '/actions/runners/registration-token --jq .token') }}"
+          - --name
+          - "{{ inventory_hostname }}"
+          - --labels
+          - "{{ runner_labels | join(',') }}"
+        chdir: "{{ runner_dir }}"
+      no_log: true
+      when: not registration.stat.exists
+      changed_when: true
+
+    - name: Install the runner as a systemd service
+      ansible.builtin.command: ./svc.sh install {{ runner_user }}
+      args:
+        chdir: "{{ runner_dir }}"
+        creates: "{{ runner_dir }}/.service"
+
+    - name: Read the runner's service name
+      ansible.builtin.slurp:
+        src: "{{ runner_dir }}/.service"
+      register: service_file
+
+    - name: Run the runner now and on boot
+      ansible.builtin.systemd_service:
+        name: "{{ service_file.content | b64decode | trim }}"
+        state: started
+        enabled: true
