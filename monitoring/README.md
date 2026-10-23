@@ -50,6 +50,27 @@ track over a 1-minute window:
 [`alertmanager/alertmanager.yml`](alertmanager/alertmanager.yml) groups alerts by name and
 track and sends them, with resolutions, to Discord.
 
+## Canary gate
+
+[`scripts/canary_gate.py`](../scripts/canary_gate.py) decides each release once the canary
+has served traffic. It averages the per-track recording rules over the analysis window
+(5 minutes by default) and rolls the canary back when any rule fails:
+
+- The canary's error ratio is above 5%, or more than 1 percentage point above stable's.
+- The canary's p95 latency is above 500ms, or above stable's p95 plus 20% plus 25ms. The
+  25ms slack keeps millisecond noise on a fast app from failing a release.
+- The canary served fewer than 100 requests in the window, or has no data.
+
+It exits 0 to promote, 1 to roll back, and 2 when it cannot decide, because Prometheus is
+unreachable or stable has no baseline. The deploy job rolls back on any non-zero exit, so a
+missing measurement never promotes a release. The decision also goes to the `decision` step
+output and the job summary. Thresholds and the window are flags; `--help` lists them with their
+defaults. The script needs Python 3.9 or newer and only the standard library.
+
+```bash
+scripts/canary_gate.py --prometheus http://localhost:9090 --window 5m
+```
+
 ## Discord webhook
 
 The webhook URL is a secret, so it never sits in the repository:
@@ -76,3 +97,9 @@ It validates the Prometheus config, runs the rule unit tests in
 [`prometheus/tests/`](prometheus/tests/), validates the Alertmanager config, and confirms that
 critical canary alerts route to Discord. Everything runs inside the pinned `prom/prometheus` and
 `prom/alertmanager` images, so local and CI runs use the same tools. Docker must be running.
+
+The canary gate has its own unit tests, including runs against a fake Prometheus server:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
