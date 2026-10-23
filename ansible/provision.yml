@@ -1,0 +1,91 @@
+---
+# Configures the staging and production VMs from the control node. The VM host grants the reserving
+# user passwordless sudo; elsewhere, add --ask-become-pass.
+- name: Provision the staging and production VMs
+  hosts: vms
+  become: true
+  vars:
+    http_port: 80
+    # Hyphenated so it cannot collide with a user name in the user directory.
+    deploy_user: gh-runner
+    deploy_dir: /opt/coffee
+  tasks:
+    - name: Look up the deploy user
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ deploy_user }}"
+        fail_key: false
+
+    - name: Read the local account database
+      ansible.builtin.slurp:
+        src: /etc/passwd
+      register: local_passwd
+
+    # The VM host resolves directory accounts through sssd; never hand one of those to the pipeline.
+    - name: Refuse a deploy user that belongs to the user directory
+      ansible.builtin.assert:
+        that: >-
+          ansible_facts.getent_passwd[deploy_user] is none or
+          (local_passwd.content | b64decode is search('(?m)^' ~ deploy_user ~ ':'))
+        fail_msg: >-
+          {{ deploy_user }} is a directory account on this VM, not a local one. Set deploy_user to
+          a name that getent passwd does not already resolve.
+        quiet: true
+
+    - name: Find the control node's address as the VM sees it
+      ansible.builtin.shell: printf '%s' "${SSH_CLIENT%% *}"
+      become: false
+      register: control_node
+      changed_when: false
+
+    - name: Install Docker, the Compose plugin, and Ansible
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, ansible-core, python3, curl]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 600
+
+    - name: Run Docker now and on boot
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create the deploy user's group
+      ansible.builtin.group:
+        name: "{{ deploy_user }}"
+        system: true
+
+    - name: Create the deploy user, allowed to run Docker
+      ansible.builtin.user:
+        name: "{{ deploy_user }}"
+        group: "{{ deploy_user }}"
+        groups: docker
+        append: true
+        system: true
+        shell: /bin/bash
+        create_home: true
+        home: "/home/{{ deploy_user }}"
+
+    - name: Create the deploy directory
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}"
+        state: directory
+        owner: "{{ deploy_user }}"
+        group: "{{ deploy_user }}"
+        mode: "0750"
+
+    - name: Read the firewall's INPUT chain
+      ansible.builtin.command: nft -a list chain ip filter INPUT
+      register: input_chain
+      changed_when: false
+
+    # The VM host rebuilds its rules each reservation and rejects everything but 22 and 3389, so the
+    # accept goes ahead of the reject, and only for the control node.
+    - name: Open the app port to the control node
+      ansible.builtin.command: >-
+        nft insert rule ip filter INPUT ip saddr {{ control_node.stdout }}
+        tcp dport {{ http_port }} counter accept comment "coffee-app"
+      when: '"coffee-app" not in input_chain.stdout'
+      changed_when: true
