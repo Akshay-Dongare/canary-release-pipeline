@@ -24,3 +24,6 @@ monitoring/alertmanager/secrets/
 
 # Python bytecode
 __pycache__/
+
+# Per-reservation VM addresses
+ansible/inventory.ini
