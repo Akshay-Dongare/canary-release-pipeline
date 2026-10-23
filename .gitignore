@@ -19,9 +19,6 @@ coverage/
 .vscode/
 .idea/
 
-# Alertmanager secrets written at deploy time
-monitoring/alertmanager/secrets/
-
 # Python bytecode
 __pycache__/
 
