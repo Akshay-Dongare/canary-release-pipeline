@@ -28,3 +28,23 @@ if [[ $receiver != discord ]]; then
   exit 1
 fi
 echo "Critical canary alerts route to discord."
+
+# A dashboard query naming a series nobody records shows "No data" instead of failing.
+python3 - "$root/monitoring" <<'EOF'
+import json, pathlib, re, sys
+
+root = pathlib.Path(sys.argv[1])
+recorded = set(re.findall(r"^\s*- record: (\S+)", (root / "prometheus/rules/recording.yml").read_text(), re.M))
+problems = []
+for path in sorted((root / "grafana/dashboards").glob("*.json")):
+    for panel in json.loads(path.read_text())["panels"]:
+        for target in panel.get("targets", []):
+            if target.get("datasource", {}).get("uid") != "prometheus":
+                problems.append(f"{path.name}: panel '{panel['title']}' does not use the provisioned Prometheus data source")
+            for name in re.findall(r"track:[A-Za-z0-9_:]+", target.get("expr", "")):
+                if name not in recorded:
+                    problems.append(f"{path.name}: panel '{panel['title']}' queries {name}, which recording.yml does not record")
+if problems:
+    sys.exit("\n".join(problems))
+print(f"Dashboards query only recorded series ({len(recorded)} recording rules).")
+EOF
