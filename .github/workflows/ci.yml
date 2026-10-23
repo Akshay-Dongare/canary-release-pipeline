@@ -45,6 +45,9 @@ jobs:
       - name: Release version rules
         run: tests/resolve-release-version.test.sh
 
+      - name: Release scripts
+        run: tests/release-scripts.test.sh
+
       - name: Canary gate
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
