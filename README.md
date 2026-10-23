@@ -2,8 +2,8 @@
 
 A CI/CD pipeline for a coffee ordering app, a small REST service with tests,
 mocked data, and order tracking. GitHub Actions lints and tests every change, an Ansible
-playbook configures the staging environment, and the app ships as a container through a
-staged deployment strategy.
+playbook configures the staging environment, and the app ships as a container through canary
+releases that Prometheus metrics promote or roll back.
 
 ## Team
 
