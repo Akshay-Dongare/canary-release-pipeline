@@ -70,6 +70,11 @@ missing measurement never promotes a release. The decision also goes to the `dec
 output and the job summary. Thresholds and the window are flags; `--help` lists them with their
 defaults. The script needs Python 3.9 or newer and only the standard library.
 
+Every canary reports under the same `track="canary"` label, so the window must not reach back
+before the current canary started, or a recently rolled-back canary's errors count against it.
+The deploy job therefore starts the canary, waits at least one full window, and only then runs
+the gate.
+
 ```bash
 scripts/canary_gate.py --prometheus http://localhost:9090 --window 5m
 ```
