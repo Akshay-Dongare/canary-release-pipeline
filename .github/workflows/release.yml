@@ -21,7 +21,7 @@ concurrency:
 jobs:
   version:
     name: Resolve version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, vm]
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       dry_run: ${{ steps.resolve.outputs.dry_run }}
