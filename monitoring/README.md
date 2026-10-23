@@ -120,6 +120,19 @@ Then open Grafana at <http://localhost:3000>, Prometheus at <http://localhost:90
 Alertmanager at <http://localhost:9093>. The data source is provisioned from
 [`grafana/provisioning/`](grafana/provisioning/).
 
+## Dashboard
+
+Grafana loads every file in [`grafana/dashboards/`](grafana/dashboards/) into a read-only
+Coffee folder at start, so the repository is the only source of a dashboard. "Coffee app:
+stable vs canary" shows, per track, with stable in green and canary in orange:
+
+- requests per second, from `track:http_requests:rate1m`
+- the 5xx error ratio, with a red line at the 5% ceiling the gate and `AppHighErrorRatio` use
+- p95 latency, with a red line at the 500ms ceiling the gate and `AppHighLatencyP95` use
+- whether Prometheus can scrape each track, and the alerts firing now
+
+To change it, edit the JSON and redeploy the stack; edits made in Grafana's UI are refused.
+
 ## Checks
 
 ```bash
@@ -127,9 +140,11 @@ scripts/check-monitoring.sh
 ```
 
 It validates the Prometheus config, runs the rule unit tests in
-[`prometheus/tests/`](prometheus/tests/), validates the Alertmanager config, and confirms that
-critical canary alerts route to Discord. Everything runs inside the pinned `prom/prometheus` and
-`prom/alertmanager` images, so local and CI runs use the same tools. Docker must be running.
+[`prometheus/tests/`](prometheus/tests/), validates the Alertmanager config, confirms that
+critical canary alerts route to Discord, and checks that every dashboard panel uses the
+provisioned data source and queries only series that `recording.yml` records. The Prometheus and
+Alertmanager tools run inside the pinned `prom/prometheus` and `prom/alertmanager` images, so
+local and CI runs use the same versions. Docker must be running.
 
 The canary gate has its own unit tests, including runs against a fake Prometheus server:
 
