@@ -2,6 +2,8 @@
 
 A DevOps project, Fall 2026
 
+Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
+
 ## Team
 
 - Akshay Dongare: area of depth, Robust Runtime Monitoring
@@ -41,7 +43,8 @@ rollback shows on the dashboard and as an alert.
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
 
-Drawn in draw.io. The source is [`pipeline.drawio`](pipeline.drawio).
+Drawn in draw.io. The source is
+[`docs/pipeline.drawio`](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/pipeline.drawio).
 
 1. **CI.** Every pull request into `dev` runs lint, unit tests, and a container image build
    on a GitHub-hosted runner. Branch protection blocks the merge until they pass, and a
