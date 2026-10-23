@@ -50,6 +50,10 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
 configures both; [`ansible/README.md`](ansible/README.md) covers the steps for each reservation.
 
+GitHub-hosted runners are disabled for this repository, so every workflow runs on self-hosted
+runners on the two VMs, registered by [`ansible/runners.yml`](ansible/runners.yml) with the
+labels `vm` plus `staging` or `production`. Workflows run only while a reservation is up.
+
 ## Git workflow
 
 - `dev` is the default and integration branch. Every feature branch is cut from it and
