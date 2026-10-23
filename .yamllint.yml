@@ -1,0 +1,22 @@
+extends: default
+
+ignore: |
+  .git/
+
+rules:
+  document-start: disable
+  # GitHub Actions uses "on:" as a key.
+  truthy:
+    check-keys: false
+  # Synthetic Prometheus series in the rule tests run long.
+  line-length:
+    max: 200
+  comments:
+    min-spaces-from-content: 1
+  # Settings ansible-lint requires of a yamllint config.
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
