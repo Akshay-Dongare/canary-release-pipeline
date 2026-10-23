@@ -38,12 +38,12 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [x] GitHub Actions
 - [x] A linting step
 - [x] A testing step
-- [ ] Secret management through GitHub
+- [x] Secret management through GitHub
 - [x] An Ansible playbook to configure a staging / test environment
 - [x] Branch protection rules
 - [x] A release branch trigger
-- [ ] A deployment strategy (canary releasing or "big flip")
-- [ ] Deployment in a container
+- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
+- [x] Deployment in a container
 
 ## Infrastructure
 
