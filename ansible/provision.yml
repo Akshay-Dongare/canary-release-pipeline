@@ -9,6 +9,9 @@
     # Hyphenated so it cannot collide with a user name in the user directory.
     deploy_user: gh-runner
     deploy_dir: /opt/coffee
+    # The one address allowed to reach the app port from outside; defaults to the control node.
+    app_allowed_source: ""
+    app_source: "{{ app_allowed_source | default(control_node.stdout, true) }}"
   tasks:
     - name: Look up the deploy user
       ansible.builtin.getent:
@@ -81,11 +84,37 @@
       register: input_chain
       changed_when: false
 
-    # The VM host rebuilds its rules each reservation and rejects everything but 22 and 3389, so the
-    # accept goes ahead of the reject, and only for the control node.
-    - name: Open the app port to the control node
-      ansible.builtin.command: >-
-        nft insert rule ip filter INPUT ip saddr {{ control_node.stdout }}
-        tcp dport {{ http_port }} counter accept comment "coffee-app"
-      when: '"coffee-app" not in input_chain.stdout'
+    # Docker routes a published port through FORWARD, so an INPUT rule never sees that traffic.
+    - name: Remove the unused app rule from INPUT
+      ansible.builtin.command: nft delete rule ip filter INPUT handle {{ item }}
+      loop: "{{ input_chain.stdout | regex_findall('comment \"coffee-app\" # handle (\\d+)') }}"
       changed_when: true
+
+    - name: Read Docker's DOCKER-USER chain
+      ansible.builtin.command: nft -a list chain ip filter DOCKER-USER
+      register: docker_user
+      changed_when: false
+
+    # Docker hands published-port traffic to DOCKER-USER first. ct status dnat matches only those
+    # connections, so containers' outbound traffic and its replies pass untouched.
+    - name: Rewrite the app port rules when they are missing or stale
+      when: >-
+        docker_user.stdout is not search('ip saddr ' ~ app_source ~ ' .*"coffee-app-allow"(.|\n)*"coffee-app-drop"')
+      block:
+        - name: Remove the old app port rules
+          ansible.builtin.command: nft delete rule ip filter DOCKER-USER handle {{ item }}
+          loop: "{{ docker_user.stdout | regex_findall('comment \"coffee-app-(?:allow|drop)\" # handle (\\d+)') }}"
+          changed_when: true
+
+        - name: Drop outside connections to the app port
+          ansible.builtin.command: >-
+            nft insert rule ip filter DOCKER-USER iifname "eth*" ct status dnat
+            ct original proto-dst {{ http_port }} counter drop comment "coffee-app-drop"
+          changed_when: true
+
+        # Inserted after the drop, so it lands above it.
+        - name: Accept the allowed source on the app port
+          ansible.builtin.command: >-
+            nft insert rule ip filter DOCKER-USER iifname "eth*" ip saddr {{ app_source }}
+            ct status dnat ct original proto-dst {{ http_port }} counter accept comment "coffee-app-allow"
+          changed_when: true

@@ -43,6 +43,18 @@ Three details keep the split exact and requests safe:
   once that worker's requests finish. Requests still in flight on the old split complete before
   a track is removed, even for an app that exits at once on SIGTERM.
 
+## Reaching the app
+
+nginx publishes port 80, which [`ansible/provision.yml`](../ansible/provision.yml) restricts to
+the control node in Docker's `DOCKER-USER` chain. The provider's network also drops port 80 from
+outside before it reaches a VM, so from outside the provider's network reach the app through an SSH tunnel:
+
+```bash
+ssh -N -L 8080:127.0.0.1:80 <ssh-user>@<vm-address>
+```
+
+Then open <http://localhost:8080/coffees>.
+
 ## Releasing a canary
 
 The [Canary release workflow](../.github/workflows/canary.yml) runs a whole release on the
