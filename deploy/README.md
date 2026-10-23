@@ -36,9 +36,9 @@ Three details keep the split exact and requests safe:
   10% canary.
 - nginx mounts the `conf.d` directory rather than the file. Ansible replaces `upstream.conf`
   atomically, and a single-file mount would keep the old copy.
-- Each reload waits until only workers on the new config remain. Requests still in flight on
-  the old split finish before a track is removed, even for an app that exits at once on
-  SIGTERM.
+- Each reload waits until every worker on the old config has exited, which nginx allows only
+  once that worker's requests finish. Requests still in flight on the old split complete before
+  a track is removed, even for an app that exits at once on SIGTERM.
 
 ## Tests
 
