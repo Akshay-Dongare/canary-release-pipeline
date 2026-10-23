@@ -66,6 +66,14 @@ GitHub-hosted runners are disabled for this repository, so every workflow runs o
 
 Workflows reach the runners only while a reservation is up.
 
+## stack.yml
+
+[`stack.yml`](stack.yml) runs on a VM's runner from the stack workflow. It copies the compose
+file, nginx config, and monitoring config into `/opt/coffee`, records `GRAFANA_ADMIN_PASSWORD`
+and `DISCORD_WEBHOOK_URL` from the workflow's secrets in `.env` with logging off, and starts
+Prometheus, Alertmanager, and Grafana, reloading the first two when their config changes. It
+refuses to run without a Grafana password, and a second run changes nothing.
+
 ## canary.yml
 
 [`canary.yml`](canary.yml) shifts traffic between the stable and canary tracks on a VM. See
