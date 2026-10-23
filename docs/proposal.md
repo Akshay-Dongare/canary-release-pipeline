@@ -32,3 +32,30 @@ promoted or rolled back.
 
 Success criterion: a deliberately faulty release is rolled back with no manual step, and the
 rollback shows on the dashboard and as an alert.
+
+## Initial pipeline design
+
+![Pipeline design: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
+
+Drawn in draw.io. The source is [`pipeline.drawio`](pipeline.drawio).
+
+1. **CI.** Every pull request into `dev` runs lint, unit tests, and a container image build
+   on a GitHub-hosted runner. Branch protection blocks the merge until they pass, and a
+   failure is reported on the pull request.
+2. **Release and staging.** Pushing a `release/x.y` branch cut from `dev` triggers the release
+   workflow. It pushes the image to GitHub Container Registry tagged `x.y`, applies the
+   Ansible playbook that configures the staging VM, deploys with Docker Compose, and runs
+   smoke tests and a k6 load test. A pass opens the pull request from the release branch into
+   `main`. A failure stops the release and notifies.
+3. **Production.** Merging into `main` starts the canary beside the stable container. nginx
+   sends it 10% of traffic, the monitoring stack measures both tracks, and the job promotes or
+   rolls back the canary, then tags the release `vx.y`.
+4. **Runtime monitoring.** Prometheus scrapes both tracks, recording rules compute error rate
+   and p95 latency per track, Grafana shows them, and Alertmanager sends notifications. The
+   canary decision in step 3 reads these recording rules.
+
+The VMs are short-lived reservations on a shared VM host, which admit SSH only from the machine that reserved them.
+A GitHub-hosted runner cannot reach them, so each VM runs a self-hosted runner that connects
+out to GitHub, and deploy jobs run there with no inbound port opened. The Ansible control node
+bootstraps both VMs over SSH: it installs Docker, opens the app ports in nftables, and
+registers the runners.
