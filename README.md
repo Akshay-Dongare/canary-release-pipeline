@@ -9,6 +9,12 @@ staged deployment strategy.
 
 - Akshay Dongare
 
+## Area of depth
+
+Robust runtime monitoring. Prometheus, Grafana, and Alertmanager measure every canary
+release, and the deploy job promotes or rolls back the canary from those metrics. The
+[project proposal](docs/proposal.md) has the full plan.
+
 ## Pipeline design
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
