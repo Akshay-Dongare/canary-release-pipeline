@@ -75,8 +75,10 @@ Workflows reach the runners only while a reservation is up.
 [`stack.yml`](stack.yml) runs on a VM's runner from the stack workflow. It copies the compose
 file, nginx config, and monitoring config into `/opt/coffee`, records `GRAFANA_ADMIN_PASSWORD`
 and `DISCORD_WEBHOOK_URL` from the workflow's secrets in `.env` with logging off, and starts
-Prometheus, Alertmanager, and Grafana, reloading the first two when their config changes. It
-refuses to run without a Grafana password, and a second run changes nothing.
+Prometheus, Alertmanager, and Grafana. It reloads Prometheus and Alertmanager when their config
+changes and restarts Grafana when its provisioning or dashboards change, since Grafana reads
+those only at start. It refuses to run without a Grafana password, and a second run changes
+nothing.
 
 ## canary.yml
 
