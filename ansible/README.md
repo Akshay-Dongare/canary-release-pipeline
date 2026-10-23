@@ -26,6 +26,12 @@ reservation.
    ```
 
    The VM host gives the reserving user passwordless sudo. Elsewhere, add `--ask-become-pass`.
+4. Register the GitHub Actions runners, with `gh` logged in as the repository admin
+   (`gh auth switch -u Akshay-Dongare`):
+
+   ```bash
+   ansible-playbook ansible/runners.yml
+   ```
 
 ## provision.yml
 
@@ -42,6 +48,23 @@ reservation.
   The VM host rebuilds its rules each reservation, so the playbook runs again for each one.
 
 A second run reports `changed=0`.
+
+## runners.yml
+
+GitHub-hosted runners are disabled for this repository, so every workflow runs on the VMs.
+[`runners.yml`](runners.yml) installs the GitHub Actions runner on each one:
+
+- The pinned runner release is checked against its published SHA-256 before it is unpacked.
+- The runner runs as `gh-runner` under systemd, labelled `staging` or `production` plus `vm`,
+  on top of GitHub's `self-hosted`, `Linux`, and `X64`.
+- The one-hour registration token comes from the control node's `gh` inside the run, with
+  logging off, so it never appears in output.
+- The VM image's sudo rule covers root only and the runner's `config.sh` refuses root, so root
+  registers the runner through `runuser`.
+- `--replace` re-registers a reimaged VM under its old name. A re-run on a registered VM
+  changes nothing.
+
+Workflows reach the runners only while a reservation is up.
 
 ## canary.yml
 
