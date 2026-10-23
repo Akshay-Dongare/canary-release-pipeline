@@ -76,8 +76,9 @@ Workflows reach the runners only while a reservation is up.
 file, nginx config, and monitoring config into `/opt/coffee`, records `GRAFANA_ADMIN_PASSWORD`
 and `DISCORD_WEBHOOK_URL` from the workflow's secrets in `.env` with logging off, and starts
 Prometheus, Alertmanager, and Grafana. It reloads Prometheus and Alertmanager when their config
-changes and restarts Grafana when its provisioning or dashboards change, since Grafana reads
-those only at start. It refuses to run without a Grafana password, and a second run changes
+changes and restarts Grafana whenever its provisioning or dashboards are newer than the running
+Grafana, since Grafana reads those only at start; comparing with Grafana's start time also
+catches files an earlier or failed run copied. It refuses to run without a Grafana password, and a second run changes
 nothing.
 
 ## canary.yml
