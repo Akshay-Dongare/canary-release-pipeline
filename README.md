@@ -13,7 +13,8 @@ staged deployment strategy.
 
 Robust runtime monitoring. Prometheus, Grafana, and Alertmanager measure every canary
 release, and the deploy job promotes or rolls back the canary from those metrics. The
-[project proposal](docs/proposal.md) has the full plan.
+[project proposal](docs/proposal.md) has the full plan, and
+[`docs/proposal.pdf`](docs/proposal.pdf) is its PDF copy.
 
 ## Pipeline design
 

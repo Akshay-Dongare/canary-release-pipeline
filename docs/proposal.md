@@ -2,7 +2,13 @@
 
 A DevOps project, Fall 2026
 
-Team: Akshay Dongare, a team of one
+Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
+
+## Team
+
+- Akshay Dongare: area of depth, Robust Runtime Monitoring
+
+The team has one member, who owns the project's one area of depth.
 
 ## Application
 
@@ -10,7 +16,7 @@ The pipeline builds, tests, and deploys a small coffee ordering app: a REST API
 with tests, mocked data, and order tracking, served on port 3000. The app's source arrives on
 October 26, and the lint and test tools are pinned to its stack then.
 
-## Area of depth: robust runtime monitoring
+## Area of depth: Robust Runtime Monitoring
 
 Production releases go out as canaries, and runtime metrics decide whether each canary is
 promoted or rolled back.
@@ -37,7 +43,8 @@ rollback shows on the dashboard and as an alert.
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
 
-Drawn in draw.io. The source is [`pipeline.drawio`](pipeline.drawio).
+Drawn in draw.io. The source is
+[`docs/pipeline.drawio`](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/pipeline.drawio).
 
 1. **CI.** Every pull request into `dev` runs lint, unit tests, and a container image build
    on a GitHub-hosted runner. Branch protection blocks the merge until they pass, and a
@@ -54,11 +61,11 @@ Drawn in draw.io. The source is [`pipeline.drawio`](pipeline.drawio).
    and p95 latency per track, Grafana shows them, and Alertmanager sends notifications. The
    canary decision in step 3 reads these recording rules.
 
-The VMs are short-lived reservations on a shared VM host, which admit SSH only from the machine that reserved them.
-A GitHub-hosted runner cannot reach them, so each VM runs a self-hosted runner that connects
-out to GitHub, and deploy jobs run there with no inbound port opened. The Ansible control node
-bootstraps both VMs over SSH: it installs Docker, opens the app ports in nftables, and
-registers the runners.
+The VMs are short-lived reservations on a shared VM host, whose firewall admits SSH only from the address that
+clicked Connect for the reservation. A GitHub-hosted runner cannot reach them, so each VM runs
+a self-hosted runner that connects out to GitHub, and deploy jobs run there with no inbound
+port opened. The Ansible control node bootstraps both VMs over SSH: it installs Docker, opens
+the app ports in nftables, and registers the runners.
 
 ## Required elements
 
