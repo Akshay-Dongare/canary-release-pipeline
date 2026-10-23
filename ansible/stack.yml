@@ -27,12 +27,19 @@
           Store it with gh secret set DISCORD_WEBHOOK_URL.
       when: discord_webhook_url | length == 0
 
-    - name: Create the deploy directories
+    - name: Create nginx's config directory
       ansible.builtin.file:
-        path: "{{ deploy_dir }}/{{ item }}"
+        path: "{{ deploy_dir }}/nginx/conf.d"
         state: directory
         mode: "0750"
-      loop: [nginx/conf.d, monitoring/grafana/dashboards]
+
+    # Bind mounts keep host permissions, and Grafana and Prometheus run as their own users in
+    # their containers, so the monitoring directories they read must be world-readable.
+    - name: Create the Grafana dashboards directory
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}/monitoring/grafana/dashboards"
+        state: directory
+        mode: "0755"
 
     - name: Copy the compose file and nginx config
       ansible.builtin.copy:
@@ -46,6 +53,7 @@
         src: "{{ repo_dir }}/monitoring/{{ item }}"
         dest: "{{ deploy_dir }}/monitoring/"
         mode: "u=rwX,g=rX,o=rX"
+        directory_mode: "0755"
       loop: [prometheus, alertmanager]
       notify: Reload Prometheus and Alertmanager
 
@@ -54,6 +62,7 @@
         src: "{{ repo_dir }}/monitoring/grafana"
         dest: "{{ deploy_dir }}/monitoring/"
         mode: "u=rwX,g=rX,o=rX"
+        directory_mode: "0755"
 
     - name: Record the monitoring secrets
       ansible.builtin.lineinfile:
