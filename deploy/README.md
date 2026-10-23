@@ -5,9 +5,12 @@
 - `app-stable` serves every request outside a release.
 - `app-canary` runs only during a release, under the `canary` profile.
 - `nginx` listens on `HTTP_PORT` (80 by default) and splits requests between the tracks.
+- `prometheus`, `alertmanager`, and `grafana` watch both tracks, on loopback only. See
+  [`monitoring/README.md`](../monitoring/README.md).
 
-The deploy directory on the VM holds this file, [`nginx/nginx.conf`](nginx/nginx.conf), and two
-files Ansible writes: `.env` with `STABLE_IMAGE`, `CANARY_IMAGE`, and `HTTP_PORT`, and
+[`ansible/stack.yml`](../ansible/stack.yml) syncs this file, [`nginx/nginx.conf`](nginx/nginx.conf),
+and the monitoring config into the deploy directory on the VM, `/opt/coffee`. Ansible also writes
+`.env`, with `STABLE_IMAGE`, `CANARY_IMAGE`, `HTTP_PORT`, and the monitoring secrets, and
 `nginx/conf.d/upstream.conf` with the current split.
 
 ## Shifting traffic
