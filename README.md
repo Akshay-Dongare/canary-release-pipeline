@@ -16,6 +16,10 @@ release, and the deploy job promotes or rolls back the canary from those metrics
 [project proposal](docs/proposal.md) has the full plan, and
 [`docs/proposal.pdf`](docs/proposal.pdf) is its PDF copy.
 
+The monitoring configuration lives in [`monitoring/`](monitoring/). Its
+[README](monitoring/README.md) defines the metric contract the app must meet and the
+per-track series the canary gate reads.
+
 ## Pipeline design
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
