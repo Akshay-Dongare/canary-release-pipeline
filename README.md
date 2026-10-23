@@ -35,7 +35,7 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [ ] Secret management through GitHub
 - [ ] An Ansible playbook to configure a staging / test environment
 - [x] Branch protection rules
-- [ ] A release branch trigger
+- [x] A release branch trigger
 - [ ] A deployment strategy (canary releasing or "big flip")
 - [ ] Deployment in a container
 
@@ -45,8 +45,8 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
   merges back by pull request.
 - Each feature starts as an assigned issue. Its branch is named `<type>/<issue>-<slug>`,
   for example `feat/12-order-metrics`, and its pull request closes the issue.
-- Release branches, `release/<version>`, are cut from `dev`, trigger the release pipeline,
-  and merge into `main`.
+- Release branches, `release/MAJOR.MINOR.PATCH`, are cut from `dev`, trigger the release
+  pipeline, and merge into `main`.
 - `main` holds production releases and only takes merges from release branches.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`type(scope): summary`) and stay small and incremental.
@@ -64,6 +64,27 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - The rules apply to administrators.
 
 Required status checks join these rules once the CI workflow exists.
+
+## Cutting a release
+
+Pushing a `release/*` branch starts the [release workflow](.github/workflows/release.yml).
+Its first job reads the version from the branch name and fails unless the branch is named
+`release/MAJOR.MINOR.PATCH`, for example `release/1.2.0`.
+
+Branch protection blocks deleting release branches, so check the version with a dry run on
+`dev` before cutting one:
+
+```bash
+gh workflow run release.yml --ref dev -f version=1.2.0
+```
+
+Then cut the release branch from an up-to-date `dev` and push it:
+
+```bash
+git switch dev && git pull --ff-only && git switch -c release/1.2.0 && git push -u origin release/1.2.0
+```
+
+`tests/resolve-release-version.test.sh` covers the version rules.
 
 ## License
 
