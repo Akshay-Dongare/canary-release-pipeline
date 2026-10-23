@@ -53,8 +53,11 @@ track and sends them, with resolutions, to Discord.
 ## Canary gate
 
 [`scripts/canary_gate.py`](../scripts/canary_gate.py) decides each release once the canary
-has served traffic. It averages the per-track recording rules over the analysis window
-(5 minutes by default) and rolls the canary back when any rule fails:
+has served traffic. Over the analysis window (5 minutes by default) it takes each track's
+request count and 5xx count as increases of the histogram's `_count` series, and its p95 from
+the window's bucket rates, so every figure is weighted by requests. The 1-minute recording rules
+feed the dashboard and alerts, but averaging them would turn one quiet minute's 0/0 into a NaN
+window. The gate rolls the canary back when any rule fails:
 
 - The canary's error ratio is above 5%, or more than 1 percentage point above stable's.
 - The canary's p95 latency is above 500ms, or above stable's p95 plus 20% plus 25ms. The
