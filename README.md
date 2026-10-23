@@ -27,7 +27,7 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [ ] A testing step
 - [ ] Secret management through GitHub
 - [ ] An Ansible playbook to configure a staging / test environment
-- [ ] Branch protection rules
+- [x] Branch protection rules
 - [ ] A release branch trigger
 - [ ] A deployment strategy (canary releasing or "big flip")
 - [ ] Deployment in a container
