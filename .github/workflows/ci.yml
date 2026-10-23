@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main, "release/*"]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: [self-hosted, vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      # Containers run as the runner's user, so nothing they write is owned by root.
+      - name: Lint workflows
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
+
+      - name: Lint shell scripts
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 scripts/*.sh tests/*.sh
+
+      - name: Build the Python linters
+        run: docker build -q -t pipeline-lint .github/lint
+
+      - name: Lint YAML
+        run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint yamllint --strict .
+
+      - name: Lint Ansible
+        run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint ansible-lint ansible/
+
+  test:
+    name: Test
+    runs-on: [self-hosted, vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Release version rules
+        run: tests/resolve-release-version.test.sh
+
+      - name: Canary gate
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Monitoring config and rules
+        run: scripts/check-monitoring.sh
+
+      - name: Canary routing
+        run: tests/canary-routing.test.sh
