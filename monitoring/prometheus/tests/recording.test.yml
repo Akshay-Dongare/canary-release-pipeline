@@ -1,0 +1,101 @@
+rule_files:
+  - ../rules/recording.yml
+
+evaluation_interval: 15s
+# rate() extrapolates across the window, so floats compare with a tolerance.
+fuzzy_compare: true
+
+tests:
+  - name: per-track request rate, error ratio, and p95 latency
+    interval: 15s
+    input_series:
+      # Stable: 20 req/s, all 200, 19 req/s within 0.1 s.
+      - series: 'http_request_duration_seconds_count{job="app",track="stable",method="GET",route="/coffees",status="200"}'
+        values: '0+300x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="0.05"}'
+        values: '0x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="0.1"}'
+        values: '0+285x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="0.25"}'
+        values: '0+300x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="0.5"}'
+        values: '0+300x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="+Inf"}'
+        values: '0+300x8'
+      # Canary: 16 req/s of slow 200s and 4 req/s of fast 500s.
+      - series: 'http_request_duration_seconds_count{job="app",track="canary",method="GET",route="/coffees",status="200"}'
+        values: '0+240x8'
+      - series: 'http_request_duration_seconds_count{job="app",track="canary",method="POST",route="/orders",status="500"}'
+        values: '0+60x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="0.05"}'
+        values: '0x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="0.1"}'
+        values: '0x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="0.25"}'
+        values: '0+120x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="0.5"}'
+        values: '0+240x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="+Inf"}'
+        values: '0+240x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="POST",route="/orders",status="500",le="0.05"}'
+        values: '0+60x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="POST",route="/orders",status="500",le="0.1"}'
+        values: '0+60x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="POST",route="/orders",status="500",le="0.25"}'
+        values: '0+60x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="POST",route="/orders",status="500",le="0.5"}'
+        values: '0+60x8'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="POST",route="/orders",status="500",le="+Inf"}'
+        values: '0+60x8'
+    promql_expr_test:
+      - expr: track:http_requests:rate1m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'track:http_requests:rate1m{track="stable"}'
+            value: 20
+          - labels: 'track:http_requests:rate1m{track="canary"}'
+            value: 20
+      # A track with traffic but no 5xx reports 0, not an absent series.
+      - expr: track:http_request_errors:rate1m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'track:http_request_errors:rate1m{track="stable"}'
+            value: 0
+          - labels: 'track:http_request_errors:rate1m{track="canary"}'
+            value: 4
+      - expr: track:http_request_error_ratio:rate1m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'track:http_request_error_ratio:rate1m{track="stable"}'
+            value: 0
+          - labels: 'track:http_request_error_ratio:rate1m{track="canary"}'
+            value: 0.2
+      - expr: track:http_request_duration_seconds:p95_1m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'track:http_request_duration_seconds:p95_1m{track="stable"}'
+            value: 0.1
+          - labels: 'track:http_request_duration_seconds:p95_1m{track="canary"}'
+            value: 0.46875
+
+  - name: client errors are not errors
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="app",track="stable",method="GET",route="/orders/:id",status="404"}'
+        values: '0+150x8'
+    promql_expr_test:
+      - expr: track:http_request_error_ratio:rate1m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'track:http_request_error_ratio:rate1m{track="stable"}'
+            value: 0
+
+  - name: series outside the app job are ignored
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="prometheus",track="stable",method="GET",route="/metrics",status="200"}'
+        values: '0+300x8'
+    promql_expr_test:
+      - expr: track:http_requests:rate1m
+        eval_time: 2m
+        exp_samples: []
