@@ -93,7 +93,13 @@ jobs:
       # always(): a canary that failed to start or to serve traffic is rolled back too.
       - name: Roll the canary back
         if: always() && inputs.action == 'canary' && steps.gate.outputs.decision != 'promote'
+        env:
+          DECISION: ${{ steps.gate.outputs.decision }}
         run: |
           ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=rollback
-          echo "::error::The canary was rolled back: ${{ steps.gate.outputs.decision || 'undecided' }}. The job summary lists the reasons."
+          if [[ -n $DECISION ]]; then
+            echo "::error::The canary gate decided $DECISION, so the canary was rolled back. The job summary lists the reasons."
+          else
+            echo "::error::The canary gate did not decide, because an earlier step failed, so the canary was rolled back. A release never promotes without a decision."
+          fi
           exit 1
