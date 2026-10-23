@@ -1,0 +1,99 @@
+name: Canary release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy sets the only track; canary starts, judges, and promotes or rolls back
+        type: choice
+        options: [canary, deploy]
+        default: canary
+      image:
+        description: App image to run; empty builds the stand-in app from tests/standin
+        type: string
+        default: ""
+      standin_version:
+        description: Version baked into the stand-in, when image is empty
+        type: string
+        default: "1.0.0"
+      standin_fail_ratio:
+        description: Share of GET /coffees the stand-in answers with 500, when image is empty
+        type: string
+        default: "0"
+      canary_weight:
+        description: Canary share of requests, 1 to 99
+        type: string
+        default: "10"
+      window:
+        description: Canary analysis window, as a Prometheus duration
+        type: string
+        default: 5m
+      target:
+        description: VM to release on
+        type: choice
+        options: [production, staging]
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: ${{ inputs.action }} on ${{ inputs.target }}
+    runs-on: [self-hosted, "${{ inputs.target }}"]
+    env:
+      INPUT_IMAGE: ${{ inputs.image }}
+      STANDIN_VERSION: ${{ inputs.standin_version }}
+      STANDIN_FAIL_RATIO: ${{ inputs.standin_fail_ratio }}
+      CANARY_WEIGHT: ${{ inputs.canary_weight }}
+      WINDOW: ${{ inputs.window }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Choose the image
+        id: image
+        run: scripts/release/choose-image.sh
+
+      - name: Sync the stack and start monitoring
+        env:
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: ansible-playbook -i localhost, -c local ansible/stack.yml
+
+      - name: Deploy the image as the only track
+        if: inputs.action == 'deploy'
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=deploy -e "image=$IMAGE"
+
+      - name: Start the canary
+        if: inputs.action == 'canary'
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=start -e "image=$IMAGE" -e "canary_weight=$CANARY_WEIGHT"
+
+      - name: Drive traffic for the analysis window plus 30 seconds
+        if: inputs.action == 'canary'
+        run: scripts/release/drive-traffic.sh "$WINDOW"
+
+      - name: Judge the canary
+        if: inputs.action == 'canary'
+        id: gate
+        continue-on-error: true
+        run: python3 scripts/canary_gate.py --prometheus http://127.0.0.1:9090 --window "$WINDOW"
+
+      - name: Promote the canary
+        if: inputs.action == 'canary' && steps.gate.outputs.decision == 'promote'
+        run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=promote
+
+      # always(): a canary that failed to start or to serve traffic is rolled back too.
+      - name: Roll the canary back
+        if: always() && inputs.action == 'canary' && steps.gate.outputs.decision != 'promote'
+        run: |
+          ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=rollback
+          echo "::error::The canary was rolled back: ${{ steps.gate.outputs.decision || 'undecided' }}. The job summary lists the reasons."
+          exit 1
