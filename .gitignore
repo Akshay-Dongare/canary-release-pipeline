@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Logs and test output
+npm-debug.log*
+coverage/
+
+# Local secrets; real values live in GitHub secrets
+.env
+.env.*
+!.env.example
+.vault_pass*
+
+# Ansible
+*.retry
+
+# OS and editor
+.DS_Store
+.vscode/
+.idea/
