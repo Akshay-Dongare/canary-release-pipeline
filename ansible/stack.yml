@@ -49,13 +49,11 @@
       loop: [prometheus, alertmanager]
       notify: Reload Prometheus and Alertmanager
 
-    # Grafana reads provisioning only at start, so a change here needs a restart, not a reload.
     - name: Copy the Grafana provisioning and dashboards
       ansible.builtin.copy:
         src: "{{ repo_dir }}/monitoring/grafana"
         dest: "{{ deploy_dir }}/monitoring/"
         mode: "u=rwX,g=rX,o=rX"
-      notify: Restart Grafana
 
     - name: Record the monitoring secrets
       ansible.builtin.lineinfile:
@@ -76,15 +74,30 @@
       register: monitoring_up
       changed_when: monitoring_up.stderr is search('Started|Recreated|Created')
 
+    # Grafana reads provisioning only at start. Comparing files with Grafana's start time, rather
+    # than notifying on copy, also catches files an earlier or failed run copied.
+    - name: Find Grafana config newer than the running Grafana
+      ansible.builtin.shell: >-
+        set -e;
+        started=$(docker inspect -f '{% raw %}{{.State.StartedAt}}{% endraw %}'
+        "$(docker compose -p {{ compose_project }} ps -q grafana)");
+        ref=$(mktemp); trap 'rm -f "$ref"' EXIT; touch -d "$started" "$ref";
+        find monitoring/grafana -type f -newer "$ref" -print -quit
+      args:
+        chdir: "{{ deploy_dir }}"
+      register: grafana_stale
+      changed_when: false
+
+    - name: Restart Grafana to load its provisioning
+      ansible.builtin.command:
+        argv: "{{ compose + ['restart', 'grafana'] }}"
+        chdir: "{{ deploy_dir }}"
+      when: grafana_stale.stdout | length > 0
+      changed_when: true
+
   handlers:
     - name: Reload Prometheus and Alertmanager
       ansible.builtin.command:
         argv: "{{ compose + ['kill', '-s', 'SIGHUP', 'prometheus', 'alertmanager'] }}"
-        chdir: "{{ deploy_dir }}"
-      changed_when: true
-
-    - name: Restart Grafana
-      ansible.builtin.command:
-        argv: "{{ compose + ['restart', 'grafana'] }}"
         chdir: "{{ deploy_dir }}"
       changed_when: true
