@@ -9,6 +9,18 @@ staged deployment strategy.
 
 - Akshay Dongare
 
+## Required pipeline elements
+
+- [ ] GitHub Actions
+- [ ] A linting step
+- [ ] A testing step
+- [ ] Secret management through GitHub
+- [ ] An Ansible playbook to configure a staging / test environment
+- [ ] Branch protection rules
+- [ ] A release branch trigger
+- [ ] A deployment strategy (canary releasing or "big flip")
+- [ ] Deployment in a container
+
 ## License
 
 Original work in this repository is under the [MIT License](LICENSE).
