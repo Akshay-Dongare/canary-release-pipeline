@@ -35,6 +35,18 @@ staged deployment strategy.
 - Pull requests merge with a merge commit, so each incremental commit stays in history.
   Squash and rebase merging are disabled, and merged branches are deleted.
 
+## Branch protection
+
+Branch protection rules cover `main`, `dev`, and `release/*`:
+
+- A pull request is required before merging. It needs no approving review, since the team
+  has one member.
+- Conversations must be resolved before merging.
+- Force pushes and branch deletion are blocked.
+- The rules apply to administrators.
+
+Required status checks join these rules once the CI workflow exists.
+
 ## License
 
 Original work in this repository is under the [MIT License](LICENSE).
