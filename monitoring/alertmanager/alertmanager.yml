@@ -1,0 +1,13 @@
+route:
+  receiver: discord
+  group_by: [alertname, track]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: discord
+    discord_configs:
+      # The deploy writes this file from the DISCORD_WEBHOOK_URL GitHub secret.
+      - webhook_url_file: /etc/alertmanager/secrets/discord-webhook-url
+        send_resolved: true
