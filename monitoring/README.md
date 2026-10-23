@@ -84,8 +84,33 @@ The webhook URL is a secret, so it never sits in the repository:
    gh secret set DISCORD_WEBHOOK_URL
    ```
 
-3. The deploy writes it to `/etc/alertmanager/secrets/discord-webhook-url` inside the
-   Alertmanager container, which the config reads through `webhook_url_file`.
+3. The stack workflow passes it to `ansible/stack.yml`, which records it in the deploy
+   directory's `.env` (mode 600). The Alertmanager container writes it at start to
+   `/tmp/discord-webhook-url`, readable only by the container user, and the config reads it
+   through `webhook_url_file`.
+
+## Running the stack
+
+Prometheus, Alertmanager, and Grafana run beside the app tracks in
+[`deploy/compose.yml`](../deploy/compose.yml), published on each VM's loopback only. Deploy or
+update them on both VMs with the stack workflow, which runs `ansible/stack.yml` on the runners
+with the secrets:
+
+```bash
+gh workflow run stack.yml -f target=both
+```
+
+`GRAFANA_ADMIN_PASSWORD` must be a repository secret. Grafana applies it when its data volume is
+first created; after that, change the password inside Grafana. Reach the UIs through an SSH
+tunnel from the control node:
+
+```bash
+ssh -N -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 <ssh-user>@<vm-address>
+```
+
+Then open Grafana at <http://localhost:3000>, Prometheus at <http://localhost:9090>, and
+Alertmanager at <http://localhost:9093>. The data source is provisioned from
+[`grafana/provisioning/`](grafana/provisioning/).
 
 ## Checks
 
