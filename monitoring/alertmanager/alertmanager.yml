@@ -8,6 +8,6 @@ route:
 receivers:
   - name: discord
     discord_configs:
-      # The deploy writes this file from the DISCORD_WEBHOOK_URL GitHub secret.
-      - webhook_url_file: /etc/alertmanager/secrets/discord-webhook-url
+      # The container writes this file from DISCORD_WEBHOOK_URL at start; see deploy/compose.yml.
+      - webhook_url_file: /tmp/discord-webhook-url
         send_resolved: true
