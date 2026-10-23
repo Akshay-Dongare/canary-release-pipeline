@@ -35,9 +35,9 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 
 ## Required pipeline elements
 
-- [ ] GitHub Actions
-- [ ] A linting step
-- [ ] A testing step
+- [x] GitHub Actions
+- [x] A linting step
+- [x] A testing step
 - [ ] Secret management through GitHub
 - [x] An Ansible playbook to configure a staging / test environment
 - [x] Branch protection rules
@@ -53,6 +53,22 @@ configures both; [`ansible/README.md`](ansible/README.md) covers the steps for e
 GitHub-hosted runners are disabled for this repository, so every workflow runs on self-hosted
 runners on the two VMs, registered by [`ansible/runners.yml`](ansible/runners.yml) with the
 labels `vm` plus `staging` or `production`. Workflows run only while a reservation is up.
+
+## Checks
+
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request into `dev`, `main`, and
+`release/*`, and on every push to `dev`:
+
+- **Lint**: actionlint, ShellCheck, yamllint, and ansible-lint, each in a container pinned to the
+  version used locally.
+- **Test**: the release version rules, the canary gate unit tests, the monitoring config and rule
+  tests, and the canary routing test against stand-in containers.
+
+The same checks run locally from the repository root, with Docker running:
+
+```bash
+tests/resolve-release-version.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+```
 
 ## Git workflow
 
