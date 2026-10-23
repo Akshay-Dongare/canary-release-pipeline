@@ -61,13 +61,13 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request into `dev
 
 - **Lint**: actionlint, ShellCheck, yamllint, and ansible-lint, each in a container pinned to the
   version used locally.
-- **Test**: the release version rules, the canary gate unit tests, the monitoring config and rule
-  tests, and the canary routing test against stand-in containers.
+- **Test**: the release version rules, the release script tests, the canary gate unit tests,
+  the monitoring config and rule tests, and the canary routing test against stand-in containers.
 
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-tests/resolve-release-version.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
 ```
 
 ## Git workflow
