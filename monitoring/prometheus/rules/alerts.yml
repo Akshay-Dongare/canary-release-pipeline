@@ -1,0 +1,32 @@
+groups:
+  - name: app
+    rules:
+      - alert: AppHighErrorRatio
+        expr: track:http_request_error_ratio:rate1m > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: High 5xx ratio on the {{ $labels.track }} track
+          description: >-
+            {{ $value | humanizePercentage }} of requests on the {{ $labels.track }} track
+            returned 5xx over the last minute.
+
+      - alert: AppHighLatencyP95
+        expr: track:http_request_duration_seconds:p95_1m > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Slow responses on the {{ $labels.track }} track
+          description: p95 latency on the {{ $labels.track }} track is {{ $value | humanizeDuration }}.
+
+      # Canary targets are absent between releases; the canary gate judges them instead.
+      - alert: AppStableTargetDown
+        expr: up{job="app", track="stable"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot scrape the stable app
+          description: "{{ $labels.instance }} has been unreachable for over a minute."
