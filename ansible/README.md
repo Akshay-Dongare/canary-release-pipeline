@@ -43,9 +43,13 @@ reservation.
   resolves directory accounts through sssd, so a plain name such as `runner` can be a real person's
   user name. The hyphen rules that out, and the playbook refuses any deploy user that resolves
   from the directory instead of `/etc/passwd`.
-- Opens port 80 in nftables ahead of the VM image's reject rule, only to the control node's address as
-  the VM sees it. The rule carries the comment `coffee-app`, so a re-run never adds it twice.
-  The VM host rebuilds its rules each reservation, so the playbook runs again for each one.
+- Restricts the app port to one address, the control node's as the VM sees it, or
+  `-e app_allowed_source=<address>`. Docker DNATs a published port and routes it through
+  `FORWARD`, past the VM image's `INPUT` reject, so the rules go in Docker's `DOCKER-USER` chain: an
+  accept for that address above a drop for every other address on `eth*`. Both match only DNAT'd
+  connections (`ct status dnat`), so containers' outbound traffic and its replies pass. The
+  playbook rewrites both when either is missing or names another address. The VM host and Docker rebuild
+  these chains, so the playbook runs again for each reservation.
 
 A second run reports `changed=0`.
 
