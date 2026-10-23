@@ -81,16 +81,18 @@ class DecideTest(unittest.TestCase):
         self.assert_decision(stats(), stats(p95=NAN), gate.UNDECIDED, "stable")
 
 
+# Keys are matched against each query in order: 5xx counts, then p95, then request counts.
+ERRORS, P95, REQUESTS = 'status=~"5.."', "_bucket", "_count"
 HEALTHY = {
-    "track:http_requests:rate1m": {"stable": "20", "canary": "19.5"},
-    "track:http_request_error_ratio:rate1m": {"stable": "0", "canary": "0.002"},
-    "track:http_request_duration_seconds:p95_1m": {"stable": "0.1", "canary": "0.11"},
+    ERRORS: {"stable": "0", "canary": "10"},
+    P95: {"stable": "0.1", "canary": "0.11"},
+    REQUESTS: {"stable": "6000", "canary": "5000"},
 }
-FAULTY = dict(HEALTHY, **{"track:http_request_error_ratio:rate1m": {"stable": "0", "canary": "0.2"}})
+FAULTY = dict(HEALTHY, **{ERRORS: {"stable": "0", "canary": "1000"}})
 
 
 class FakePrometheus:
-    """Answers /api/v1/query from a map of recording rule name to per-track values."""
+    """Answers /api/v1/query with per-track values for the first key the query contains."""
 
     def __init__(self, values=None, status=200, body=None):
         self.values, self.status, self.body, self.queries = values or {}, status, body, []
@@ -138,12 +140,39 @@ class CollectTest(unittest.TestCase):
         self.addCleanup(fake.close)
         tracks = gate.collect(fake.url, "5m")
         self.assertEqual(tracks["stable"], gate.TrackStats(6000.0, 0.0, 0.1))
-        self.assertEqual(tracks["canary"], gate.TrackStats(5850.0, 0.002, 0.11))
+        self.assertEqual(tracks["canary"], gate.TrackStats(5000.0, 0.002, 0.11))
         self.assertEqual(len(fake.queries), 3)
         self.assertTrue(all("[5m]" in q for q in fake.queries), fake.queries)
 
+    def test_queries_use_raw_counters_not_ratio_rules(self):
+        fake = FakePrometheus(HEALTHY)
+        self.addCleanup(fake.close)
+        gate.collect(fake.url, "5m")
+        self.assertTrue(all("http_request_duration_seconds_" in q for q in fake.queries), fake.queries)
+        self.assertFalse(any("avg_over_time" in q or "track:" in q for q in fake.queries), fake.queries)
+
+    def test_errors_over_requests_give_the_ratio(self):
+        fake = FakePrometheus(FAULTY)
+        self.addCleanup(fake.close)
+        self.assertEqual(gate.collect(fake.url, "5m")["canary"].error_ratio, 0.2)
+
+    def test_a_track_without_any_5xx_series_has_a_zero_ratio(self):
+        values = dict(HEALTHY, **{ERRORS: {"canary": "10"}})
+        fake = FakePrometheus(values)
+        self.addCleanup(fake.close)
+        self.assertEqual(gate.collect(fake.url, "5m")["stable"].error_ratio, 0.0)
+
+    def test_a_track_with_no_requests_has_an_undefined_ratio(self):
+        values = {ERRORS: {"stable": "0", "canary": "0"}, P95: {"stable": "0.1"}, REQUESTS: {"stable": "6000", "canary": "0"}}
+        fake = FakePrometheus(values)
+        self.addCleanup(fake.close)
+        canary = gate.collect(fake.url, "5m")["canary"]
+        self.assertEqual(canary.requests, 0.0)
+        self.assertTrue(math.isnan(canary.error_ratio))
+        self.assertTrue(math.isnan(canary.p95_seconds))
+
     def test_nan_values_parse_as_nan(self):
-        values = dict(HEALTHY, **{"track:http_request_duration_seconds:p95_1m": {"stable": "0.1", "canary": "NaN"}})
+        values = dict(HEALTHY, **{P95: {"stable": "0.1", "canary": "NaN"}})
         fake = FakePrometheus(values)
         self.addCleanup(fake.close)
         self.assertTrue(math.isnan(gate.collect(fake.url, "5m")["canary"].p95_seconds))
@@ -177,7 +206,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, gate.PROMOTE)
         self.assertIn("decision=promote", outputs)
         self.assertIn("Decision: promote", summary)
-        self.assertIn("canary: 5850 requests", stdout)
+        self.assertIn("canary: 5000 requests", stdout)
 
     def test_faulty_canary_is_rolled_back_with_reasons(self):
         code, outputs, summary, _, _ = self.run_main("--prometheus", self.serve(FAULTY))
