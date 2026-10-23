@@ -18,7 +18,9 @@ release, and the deploy job promotes or rolls back the canary from those metrics
 
 The monitoring configuration lives in [`monitoring/`](monitoring/). Its
 [README](monitoring/README.md) defines the metric contract the app must meet and the
-per-track series the canary gate reads.
+per-track series the canary gate reads. The canary itself runs from [`deploy/`](deploy/): its
+[README](deploy/README.md) covers the stable and canary tracks behind nginx and the playbook
+that starts, promotes, and rolls back a canary.
 
 ## Pipeline design
 
