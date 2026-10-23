@@ -43,6 +43,35 @@ Three details keep the split exact and requests safe:
   once that worker's requests finish. Requests still in flight on the old split complete before
   a track is removed, even for an app that exits at once on SIGTERM.
 
+## Releasing a canary
+
+The [Canary release workflow](../.github/workflows/canary.yml) runs a whole release on the
+staging or production runner:
+
+1. It syncs the stack with `ansible/stack.yml`.
+2. With `action=canary`, it starts the image as a canary at `canary_weight` (10% by default).
+3. It drives `GET /coffees` and `POST /orders` through nginx for the analysis window (`window`,
+   5 minutes by default) plus 30 seconds, so the gate's window holds only this canary.
+4. It runs the [canary gate](../monitoring/README.md#canary-gate) over the window, promotes on
+   `promote`, and otherwise rolls back and fails the run. A canary that fails to start or serve
+   is rolled back too.
+
+`action=deploy` makes the image the only track, with no canary. Without an `image`, the
+workflow builds the stand-in app with `standin_version` and `standin_fail_ratio`, so a release
+can be rehearsed before the app's image exists:
+
+```bash
+gh workflow run canary.yml -f action=deploy -f standin_version=1.0.0
+```
+
+```bash
+gh workflow run canary.yml -f action=canary -f standin_version=2.0.0 -f standin_fail_ratio=0.2
+```
+
+The first deploys a stable track. The second releases a canary that fails 20% of
+`GET /coffees`, which the gate rolls back. `-f target=staging` releases on staging, and
+`-f image=<image>` releases a real image.
+
 ## Tests
 
 ```bash
