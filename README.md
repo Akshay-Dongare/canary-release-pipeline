@@ -93,8 +93,9 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - Conversations must be resolved before merging.
 - Force pushes and branch deletion are blocked.
 - The rules apply to administrators.
-
-Required status checks join these rules once the CI workflow exists.
+- The CI workflow's `Lint` and `Test` jobs must pass, on a branch that is up to date with its
+  base. CI runs on the VM runners, so a pull request can merge only while a reservation is
+  up. The container build check joins these when the app's image build exists.
 
 ## Cutting a release
 
