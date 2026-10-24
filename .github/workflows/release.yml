@@ -49,11 +49,14 @@ jobs:
           fetch-depth: 0
 
       # Each release merges into main with a merge commit dev never gets, so a release branch
-      # must merge main in, or its pull request can never be up to date.
+      # must merge main in, or its pull request can never be up to date. Release branches take
+      # only pull requests, so the fix arrives through one.
       - name: Check the release branch contains main
         run: |
           git merge-base --is-ancestor origin/main HEAD || {
-            echo "::error::$GITHUB_REF_NAME does not contain main. Merge it in with git merge origin/main, then push again."
+            fix="chore/${GITHUB_REF_NAME//\//-}-merge-main"
+            how="git switch -c $fix origin/$GITHUB_REF_NAME && git merge origin/main && git push -u origin $fix"
+            echo "::error::$GITHUB_REF_NAME does not contain main, and release branches take only pull requests. Run $how, then open a pull request from $fix into $GITHUB_REF_NAME."
             exit 1
           }
 
