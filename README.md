@@ -59,8 +59,8 @@ labels `vm` plus `staging` or `production`. Workflows run only while a reservati
 The [CI workflow](.github/workflows/ci.yml) runs on every pull request into `dev`, `main`, and
 `release/*`, and on every push to `dev`:
 
-- **Lint**: actionlint, ShellCheck, yamllint, and ansible-lint, each in a container pinned to the
-  version used locally.
+- **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
+  each in a container pinned to the version used locally.
 - **Test**: the release version rules, the release script and notification tests, the canary
   gate unit tests, the test alert script tests, the monitoring config and rule tests, and the
   canary routing test against stand-in containers.
