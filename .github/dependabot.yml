@@ -1,0 +1,63 @@
+# Weekly pull requests into dev when a pinned version falls behind, one per ecosystem, so the
+# VM runners check a few grouped updates rather than one pull request per pin.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+      include: scope
+    labels: [ci]
+    assignees: [Akshay-Dongare]
+    milestone: 3
+
+  - package-ecosystem: docker
+    directories: [/tests/standin, /.github/lint]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+    labels: [infrastructure]
+    assignees: [Akshay-Dongare]
+    milestone: 3
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      stack-images:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope
+    labels: [infrastructure, monitoring]
+    assignees: [Akshay-Dongare]
+    milestone: 3
+
+  - package-ecosystem: pip
+    directory: /.github/lint
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      lint-tools:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+      include: scope
+    labels: [ci]
+    assignees: [Akshay-Dongare]
+    milestone: 3

@@ -73,6 +73,15 @@ The same checks run locally from the repository root, with Docker running:
 tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/send-test-alert.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
 ```
 
+## Dependency updates
+
+Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
+into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the two Dockerfiles'
+base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
+reads), and the lint tools in `.github/lint/requirements.txt`. CI checks each one like any other
+change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck) or
+the runner version in `ansible/runners.yml`, so those are bumped by hand.
+
 ## Git workflow
 
 - `dev` is the default and integration branch. Every feature branch is cut from it and
