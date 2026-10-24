@@ -8,6 +8,10 @@ on:
         type: choice
         options: [both, staging, production]
         default: both
+      test_alert:
+        description: Send a test alert through Alertmanager to Discord after deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,3 +35,9 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: ansible-playbook -i localhost, -c local ansible/stack.yml
+
+      - name: Send a test alert
+        if: inputs.test_alert
+        env:
+          TEST_ALERT_SOURCE: ${{ matrix.target }}
+        run: scripts/send-test-alert.sh
