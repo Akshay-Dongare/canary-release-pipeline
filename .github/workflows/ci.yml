@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main, "release/*"]
+  # A release's pull request into main is opened by GITHUB_TOKEN, which starts no workflows,
+  # so the checks it needs come from the push to the release branch.
+  push:
+    branches: [dev, "release/*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: [self-hosted, vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      # Containers run as the runner's user, so nothing they write is owned by root.
+      - name: Lint workflows
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
+
+      # Every tracked shell script, in any directory.
+      - name: Lint shell scripts
+        run: git ls-files -z '*.sh' | xargs -0 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0
+
+      - name: Build the Python linters
+        run: docker build -q -t pipeline-lint .github/lint
+
+      - name: Lint YAML
+        run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint yamllint --strict .
+
+      - name: Lint Ansible
+        run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint ansible-lint ansible/
+
+  test:
+    name: Test
+    runs-on: [self-hosted, vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Release version rules
+        run: tests/resolve-release-version.test.sh
+
+      - name: Release scripts
+        run: tests/release-scripts.test.sh
+
+      - name: Canary gate
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Release notification script
+        run: tests/notify-discord.test.sh
+
+      - name: GitHub API script
+        run: tests/github-api.test.sh
+
+      - name: Test alert script
+        run: tests/send-test-alert.test.sh
+
+      - name: Monitoring config and rules
+        run: scripts/check-monitoring.sh
+
+      - name: Canary routing
+        run: tests/canary-routing.test.sh

@@ -1,0 +1,81 @@
+rule_files:
+  - ../rules/recording.yml
+  - ../rules/alerts.yml
+
+evaluation_interval: 15s
+# rate() extrapolates across the window, so floats compare with a tolerance.
+fuzzy_compare: true
+
+tests:
+  - name: a sustained canary 5xx ratio fires only after two minutes
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="app",track="stable",method="GET",route="/coffees",status="200"}'
+        values: '0+300x20'
+      - series: 'http_request_duration_seconds_count{job="app",track="canary",method="GET",route="/coffees",status="200"}'
+        values: '0+240x20'
+      - series: 'http_request_duration_seconds_count{job="app",track="canary",method="POST",route="/orders",status="500"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AppHighErrorRatio
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: AppHighErrorRatio
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              track: canary
+            exp_annotations:
+              summary: High 5xx ratio on the canary track
+              description: 20% of requests on the canary track returned 5xx over the last minute.
+
+  - name: a slow canary fires after five minutes and a fast stable stays quiet
+    interval: 15s
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="0.1"}'
+        values: '0+150x40'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="stable",method="GET",route="/coffees",status="200",le="+Inf"}'
+        values: '0+150x40'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="0.5"}'
+        values: '0x40'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="1"}'
+        values: '0+150x40'
+      - series: 'http_request_duration_seconds_bucket{job="app",track="canary",method="GET",route="/coffees",status="200",le="+Inf"}'
+        values: '0+150x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AppHighLatencyP95
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: AppHighLatencyP95
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              track: canary
+            exp_annotations:
+              summary: Slow responses on the canary track
+              description: p95 latency on the canary track is 975ms.
+
+  - name: a down stable target fires and an absent canary does not
+    interval: 15s
+    input_series:
+      - series: 'up{job="app",instance="app-stable:3000",track="stable"}'
+        values: '1 1 0x12'
+      - series: 'up{job="app",instance="app-canary:3000",track="canary"}'
+        values: '0x13'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AppStableTargetDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AppStableTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: app
+              instance: app-stable:3000
+              track: stable
+            exp_annotations:
+              summary: Prometheus cannot scrape the stable app
+              description: app-stable:3000 has been unreachable for over a minute.

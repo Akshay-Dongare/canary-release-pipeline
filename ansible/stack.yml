@@ -1,0 +1,112 @@
+---
+# Syncs the deploy stack into deploy_dir and runs the monitoring services. The stack workflow runs
+# it on each VM, with GRAFANA_ADMIN_PASSWORD and DISCORD_WEBHOOK_URL from GitHub secrets.
+- name: Sync the deploy stack and run the monitoring services
+  hosts: all
+  gather_facts: false
+  vars:
+    deploy_dir: /opt/coffee
+    compose_project: coffee
+    repo_dir: "{{ playbook_dir | dirname }}"
+    compose: [docker, compose, -p, "{{ compose_project }}"]
+    grafana_admin_password: "{{ lookup('ansible.builtin.env', 'GRAFANA_ADMIN_PASSWORD') }}"
+    discord_webhook_url: "{{ lookup('ansible.builtin.env', 'DISCORD_WEBHOOK_URL') }}"
+  tasks:
+    - name: Require the Grafana admin password
+      ansible.builtin.assert:
+        that: grafana_admin_password | length > 0
+        fail_msg: >-
+          GRAFANA_ADMIN_PASSWORD is empty. Store it as a repository secret with
+          gh secret set GRAFANA_ADMIN_PASSWORD, which the stack workflow passes in.
+        quiet: true
+
+    - name: Warn when no Discord webhook is set
+      ansible.builtin.debug:
+        msg: >-
+          DISCORD_WEBHOOK_URL is empty, so alerts reach Alertmanager but no notification is sent.
+          Store it with gh secret set DISCORD_WEBHOOK_URL.
+      when: discord_webhook_url | length == 0
+
+    - name: Create nginx's config directory
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}/nginx/conf.d"
+        state: directory
+        mode: "0750"
+
+    # Bind mounts keep host permissions, and Grafana and Prometheus run as their own users in
+    # their containers, so the monitoring directories they read must be world-readable.
+    - name: Create the Grafana dashboards directory
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}/monitoring/grafana/dashboards"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the compose file and nginx config
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/deploy/{{ item }}"
+        dest: "{{ deploy_dir }}/{{ item }}"
+        mode: "0640"
+      loop: [compose.yml, nginx/nginx.conf]
+
+    - name: Copy the Prometheus and Alertmanager config
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/monitoring/{{ item }}"
+        dest: "{{ deploy_dir }}/monitoring/"
+        mode: "u=rwX,g=rX,o=rX"
+        directory_mode: "0755"
+      loop: [prometheus, alertmanager]
+      notify: Reload Prometheus and Alertmanager
+
+    - name: Copy the Grafana provisioning and dashboards
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/monitoring/grafana"
+        dest: "{{ deploy_dir }}/monitoring/"
+        mode: "u=rwX,g=rX,o=rX"
+        directory_mode: "0755"
+
+    - name: Record the monitoring secrets
+      ansible.builtin.lineinfile:
+        path: "{{ deploy_dir }}/.env"
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+        create: true
+        mode: "0600"
+      loop:
+        - { key: GRAFANA_ADMIN_PASSWORD, value: "{{ grafana_admin_password }}" }
+        - { key: DISCORD_WEBHOOK_URL, value: "{{ discord_webhook_url }}" }
+      no_log: true
+
+    - name: Start the monitoring services
+      ansible.builtin.command:
+        argv: "{{ compose + ['up', '-d', '--wait', 'prometheus', 'alertmanager', 'grafana'] }}"
+        chdir: "{{ deploy_dir }}"
+      register: monitoring_up
+      changed_when: monitoring_up.stderr is search('Started|Recreated|Created')
+
+    # Grafana reads provisioning only at start. Comparing files with Grafana's start time, rather
+    # than notifying on copy, also catches files an earlier or failed run copied.
+    - name: Find Grafana config newer than the running Grafana
+      ansible.builtin.shell: >-
+        set -e;
+        started=$(docker inspect -f '{% raw %}{{.State.StartedAt}}{% endraw %}'
+        "$(docker compose -p {{ compose_project }} ps -q grafana)");
+        ref=$(mktemp); trap 'rm -f "$ref"' EXIT; touch -d "$started" "$ref";
+        find monitoring/grafana -type f -newer "$ref" -print -quit
+      args:
+        chdir: "{{ deploy_dir }}"
+      register: grafana_stale
+      changed_when: false
+
+    - name: Restart Grafana to load its provisioning
+      ansible.builtin.command:
+        argv: "{{ compose + ['restart', 'grafana'] }}"
+        chdir: "{{ deploy_dir }}"
+      when: grafana_stale.stdout | length > 0
+      changed_when: true
+
+  handlers:
+    - name: Reload Prometheus and Alertmanager
+      ansible.builtin.command:
+        argv: "{{ compose + ['kill', '-s', 'SIGHUP', 'prometheus', 'alertmanager'] }}"
+        chdir: "{{ deploy_dir }}"
+      changed_when: true

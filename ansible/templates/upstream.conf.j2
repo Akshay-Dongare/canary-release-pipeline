@@ -1,0 +1,11 @@
+# Managed by ansible/canary.yml: the canary takes {{ route_weight }}% of requests.
+upstream app {
+{% if route_weight | int == 0 %}
+    server app-stable:3000;
+{% elif route_weight | int == 100 %}
+    server app-canary:3000;
+{% else %}
+    server app-stable:3000 weight={{ 100 - route_weight | int }};
+    server app-canary:3000 weight={{ route_weight | int }};
+{% endif %}
+}

@@ -1,0 +1,21 @@
+groups:
+  - name: track
+    interval: 15s
+    rules:
+      - record: track:http_requests:rate1m
+        expr: sum by (track) (rate(http_request_duration_seconds_count{job="app"}[1m]))
+
+      # The "or ... * 0" arm reports 0 for a track that serves traffic but no 5xx.
+      - record: track:http_request_errors:rate1m
+        expr: |
+          sum by (track) (rate(http_request_duration_seconds_count{job="app", status=~"5.."}[1m]))
+            or
+          sum by (track) (rate(http_request_duration_seconds_count{job="app"}[1m])) * 0
+
+      - record: track:http_request_error_ratio:rate1m
+        expr: track:http_request_errors:rate1m / track:http_requests:rate1m
+
+      - record: track:http_request_duration_seconds:p95_1m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (track, le) (rate(http_request_duration_seconds_bucket{job="app"}[1m])))

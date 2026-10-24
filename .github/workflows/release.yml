@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - "release/*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to dry-run, as MAJOR.MINOR.PATCH
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Resolve version
+    runs-on: [self-hosted, vm]
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve version
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: scripts/resolve-release-version.sh
+
+  pull-request:
+    name: Open the pull request into main
+    needs: version
+    if: needs.version.outputs.dry_run == 'false'
+    runs-on: [self-hosted, vm]
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Each release merges into main with a merge commit dev never gets, so a release branch
+      # must merge main in, or its pull request can never be up to date.
+      - name: Check the release branch contains main
+        run: |
+          git merge-base --is-ancestor origin/main HEAD || {
+            echo "::error::$GITHUB_REF_NAME does not contain main. Merge it in with git merge origin/main, then push again."
+            exit 1
+          }
+
+      - name: Open the pull request
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/release/github-api.sh open-pr "$VERSION"

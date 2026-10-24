@@ -1,0 +1,120 @@
+---
+# Configures the staging and production VMs from the control node. The VM host grants the reserving
+# user passwordless sudo; elsewhere, add --ask-become-pass.
+- name: Provision the staging and production VMs
+  hosts: vms
+  become: true
+  vars:
+    http_port: 80
+    # Hyphenated so it cannot collide with a user name in the user directory.
+    deploy_user: gh-runner
+    deploy_dir: /opt/coffee
+    # The one address allowed to reach the app port from outside; defaults to the control node.
+    app_allowed_source: ""
+    app_source: "{{ app_allowed_source | default(control_node.stdout, true) }}"
+  tasks:
+    - name: Look up the deploy user
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ deploy_user }}"
+        fail_key: false
+
+    - name: Read the local account database
+      ansible.builtin.slurp:
+        src: /etc/passwd
+      register: local_passwd
+
+    # The VM host resolves directory accounts through sssd; never hand one of those to the pipeline.
+    - name: Refuse a deploy user that belongs to the user directory
+      ansible.builtin.assert:
+        that: >-
+          ansible_facts.getent_passwd[deploy_user] is none or
+          (local_passwd.content | b64decode is search('(?m)^' ~ deploy_user ~ ':'))
+        fail_msg: >-
+          {{ deploy_user }} is a directory account on this VM, not a local one. Set deploy_user to
+          a name that getent passwd does not already resolve.
+        quiet: true
+
+    - name: Find the control node's address as the VM sees it
+      ansible.builtin.shell: printf '%s' "${SSH_CLIENT%% *}"
+      become: false
+      register: control_node
+      changed_when: false
+
+    - name: Install Docker, the Compose plugin, and Ansible
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, ansible-core, python3, curl]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 600
+
+    - name: Run Docker now and on boot
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create the deploy user's group
+      ansible.builtin.group:
+        name: "{{ deploy_user }}"
+        system: true
+
+    - name: Create the deploy user, allowed to run Docker
+      ansible.builtin.user:
+        name: "{{ deploy_user }}"
+        group: "{{ deploy_user }}"
+        groups: docker
+        append: true
+        system: true
+        shell: /bin/bash
+        create_home: true
+        home: "/home/{{ deploy_user }}"
+
+    - name: Create the deploy directory
+      ansible.builtin.file:
+        path: "{{ deploy_dir }}"
+        state: directory
+        owner: "{{ deploy_user }}"
+        group: "{{ deploy_user }}"
+        mode: "0750"
+
+    - name: Read the firewall's INPUT chain
+      ansible.builtin.command: nft -a list chain ip filter INPUT
+      register: input_chain
+      changed_when: false
+
+    # Docker routes a published port through FORWARD, so an INPUT rule never sees that traffic.
+    - name: Remove the unused app rule from INPUT
+      ansible.builtin.command: nft delete rule ip filter INPUT handle {{ item }}
+      loop: "{{ input_chain.stdout | regex_findall('comment \"coffee-app\" # handle (\\d+)') }}"
+      changed_when: true
+
+    - name: Read Docker's DOCKER-USER chain
+      ansible.builtin.command: nft -a list chain ip filter DOCKER-USER
+      register: docker_user
+      changed_when: false
+
+    # Docker hands published-port traffic to DOCKER-USER first. ct status dnat matches only those
+    # connections, so containers' outbound traffic and its replies pass untouched.
+    - name: Rewrite the app port rules when they are missing or stale
+      when: >-
+        docker_user.stdout is not search('ip saddr ' ~ app_source ~ ' .*"coffee-app-allow"(.|\n)*"coffee-app-drop"')
+      block:
+        - name: Remove the old app port rules
+          ansible.builtin.command: nft delete rule ip filter DOCKER-USER handle {{ item }}
+          loop: "{{ docker_user.stdout | regex_findall('comment \"coffee-app-(?:allow|drop)\" # handle (\\d+)') }}"
+          changed_when: true
+
+        - name: Drop outside connections to the app port
+          ansible.builtin.command: >-
+            nft insert rule ip filter DOCKER-USER iifname "eth*" ct status dnat
+            ct original proto-dst {{ http_port }} counter drop comment "coffee-app-drop"
+          changed_when: true
+
+        # Inserted after the drop, so it lands above it.
+        - name: Accept the allowed source on the app port
+          ansible.builtin.command: >-
+            nft insert rule ip filter DOCKER-USER iifname "eth*" ip saddr {{ app_source }}
+            ct status dnat ct original proto-dst {{ http_port }} counter accept comment "coffee-app-allow"
+          changed_when: true

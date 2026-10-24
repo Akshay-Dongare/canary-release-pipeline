@@ -1,0 +1,153 @@
+---
+# canary_action: deploy (image as the only track), start (image as a canary at canary_weight%),
+# promote (the canary becomes stable), or rollback (remove the canary).
+- name: Shift traffic between the stable and canary tracks
+  hosts: all
+  gather_facts: false
+  vars:
+    deploy_dir: /opt/coffee
+    compose_project: coffee
+    http_port: 80
+    canary_weight: 10
+    compose: [docker, compose, -p, "{{ compose_project }}", --profile, canary]
+  tasks:
+    - name: Check the requested action
+      ansible.builtin.assert:
+        that: canary_action | default('') in ['deploy', 'start', 'promote', 'rollback']
+        fail_msg: >-
+          canary_action must be deploy, start, promote, or rollback,
+          not '{{ canary_action | default('unset') }}'.
+        quiet: true
+
+    - name: Check the canary weight
+      ansible.builtin.assert:
+        that:
+          - canary_weight | string is match('^[0-9]+$')
+          - canary_weight | int >= 1
+          - canary_weight | int <= 99
+        fail_msg: "canary_weight must be a whole number from 1 to 99, not '{{ canary_weight }}'."
+        quiet: true
+      when: canary_action == 'start'
+
+    - name: Check that an image is given
+      ansible.builtin.assert:
+        that: image | default('') | length > 0
+        fail_msg: "canary_action={{ canary_action }} needs image, the app image to run."
+        quiet: true
+      when: canary_action in ['deploy', 'start']
+
+    - name: Record the HTTP port
+      ansible.builtin.lineinfile:
+        path: "{{ deploy_dir }}/.env"
+        regexp: "^HTTP_PORT="
+        line: "HTTP_PORT={{ http_port }}"
+        create: true
+        mode: "0600"
+
+    - name: Deploy the image as the only track
+      when: canary_action == 'deploy'
+      block:
+        - name: Record the stable image
+          ansible.builtin.lineinfile:
+            path: "{{ deploy_dir }}/.env"
+            regexp: "^STABLE_IMAGE="
+            line: "STABLE_IMAGE={{ image }}"
+            mode: "0600"
+
+        - name: Start stable on the image
+          ansible.builtin.command:
+            argv: "{{ compose + ['up', '-d', '--wait', 'app-stable'] }}"
+            chdir: "{{ deploy_dir }}"
+          changed_when: true
+
+        - name: Send all traffic to stable
+          ansible.builtin.include_tasks: tasks/route.yml
+          vars:
+            route_weight: 0
+
+        - name: Remove any canary
+          ansible.builtin.command:
+            argv: "{{ compose + ['rm', '-sf', 'app-canary'] }}"
+            chdir: "{{ deploy_dir }}"
+          changed_when: true
+
+    - name: Start the image as a canary
+      when: canary_action == 'start'
+      block:
+        - name: Record the canary image
+          ansible.builtin.lineinfile:
+            path: "{{ deploy_dir }}/.env"
+            regexp: "^CANARY_IMAGE="
+            line: "CANARY_IMAGE={{ image }}"
+            mode: "0600"
+
+        - name: Start the canary beside stable
+          ansible.builtin.command:
+            argv: "{{ compose + ['up', '-d', '--wait', 'app-canary'] }}"
+            chdir: "{{ deploy_dir }}"
+          changed_when: true
+
+        - name: Send the canary its share of traffic
+          ansible.builtin.include_tasks: tasks/route.yml
+          vars:
+            route_weight: "{{ canary_weight | int }}"
+
+    - name: Promote the canary to stable
+      when: canary_action == 'promote'
+      block:
+        - name: Find the running canary
+          ansible.builtin.command:
+            argv: "{{ compose + ['ps', '-q', 'app-canary'] }}"
+            chdir: "{{ deploy_dir }}"
+          register: canary_container
+          changed_when: false
+          failed_when: canary_container.stdout | length == 0
+          # A failure here means no canary is running: start one before promoting.
+
+        - name: Read the deployed images
+          ansible.builtin.slurp:
+            src: "{{ deploy_dir }}/.env"
+          register: env_file
+
+        - name: Send all traffic to the canary
+          ansible.builtin.include_tasks: tasks/route.yml
+          vars:
+            route_weight: 100
+
+        - name: Record the canary image as stable
+          ansible.builtin.lineinfile:
+            path: "{{ deploy_dir }}/.env"
+            regexp: "^STABLE_IMAGE="
+            line: "STABLE_IMAGE={{ env_file.content | b64decode | regex_search('(?m)^CANARY_IMAGE=(.+)$', '\\1') | first }}"
+            mode: "0600"
+
+        - name: Recreate stable on the new image
+          ansible.builtin.command:
+            argv: "{{ compose + ['up', '-d', '--wait', 'app-stable'] }}"
+            chdir: "{{ deploy_dir }}"
+          changed_when: true
+
+        - name: Send all traffic back to stable
+          ansible.builtin.include_tasks: tasks/route.yml
+          vars:
+            route_weight: 0
+
+        - name: Remove the canary
+          ansible.builtin.command:
+            argv: "{{ compose + ['rm', '-sf', 'app-canary'] }}"
+            chdir: "{{ deploy_dir }}"
+          changed_when: true
+
+    - name: Roll the canary back
+      when: canary_action == 'rollback'
+      block:
+        - name: Send all traffic to stable
+          ansible.builtin.include_tasks: tasks/route.yml
+          vars:
+            route_weight: 0
+
+        - name: Remove the canary
+          ansible.builtin.command:
+            argv: "{{ compose + ['rm', '-sf', 'app-canary'] }}"
+            chdir: "{{ deploy_dir }}"
+          changed_when: true

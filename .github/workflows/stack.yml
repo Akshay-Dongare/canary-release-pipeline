@@ -1,0 +1,43 @@
+name: Monitoring stack
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: VMs to deploy the monitoring stack to
+        type: choice
+        options: [both, staging, production]
+        default: both
+      test_alert:
+        description: Send a test alert through Alertmanager to Discord after deploying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.target == 'both' && '["staging", "production"]' || format('["{0}"]', inputs.target)) }}
+    runs-on: [self-hosted, "${{ matrix.target }}"]
+    concurrency:
+      group: stack-${{ matrix.target }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Sync the stack and start Prometheus, Alertmanager, and Grafana
+        env:
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: ansible-playbook -i localhost, -c local ansible/stack.yml
+
+      - name: Send a test alert
+        if: inputs.test_alert
+        env:
+          TEST_ALERT_SOURCE: ${{ matrix.target }}
+        run: scripts/send-test-alert.sh
