@@ -96,6 +96,16 @@ The webhook URL is a secret, so it never sits in the repository:
    directory's `.env` (mode 600). The Alertmanager container writes it at start to
    `/tmp/discord-webhook-url`, readable only by the container user, and the config reads it
    through `webhook_url_file`.
+4. Check the route end to end. This deploys the stack and has each VM post a two-minute
+   `PipelineTestAlert`, which Discord shows after the 30-second group wait and later marks
+   resolved:
+
+   ```bash
+   gh workflow run stack.yml -f target=both -f test_alert=true
+   ```
+
+   On a VM, `scripts/send-test-alert.sh` sends one directly. `TEST_ALERT_MINUTES` sets its
+   lifetime, and `ALERTMANAGER_URL` points it elsewhere.
 
 ## Running the stack
 
