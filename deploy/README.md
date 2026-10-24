@@ -67,6 +67,8 @@ staging or production runner:
 4. It runs the [canary gate](../monitoring/README.md#canary-gate) over the window, promotes on
    `promote`, and otherwise rolls back and fails the run. A canary that fails to start or serve
    is rolled back too.
+5. It posts the outcome to Discord, promoted in green or rolled back in red, with the VM, the
+   image, the gate's report, and a link to the run. A failed post never changes the outcome.
 
 `action=deploy` makes the image the only track, with no canary. Without an `image`, the
 workflow builds the stand-in app with `standin_version` and `standin_fail_ratio`, so a release

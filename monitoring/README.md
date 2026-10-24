@@ -107,6 +107,10 @@ The webhook URL is a secret, so it never sits in the repository:
    On a VM, `scripts/send-test-alert.sh` sends one directly. `TEST_ALERT_MINUTES` sets its
    lifetime, and `ALERTMANAGER_URL` points it elsewhere.
 
+The [canary release workflow](../.github/workflows/canary.yml) uses the same webhook: after every
+canary it posts the outcome, so a rollback reaches Discord at once rather than when
+`AppHighErrorRatio` fires two minutes in.
+
 ## Running the stack
 
 Prometheus, Alertmanager, and Grafana run beside the app tracks in
