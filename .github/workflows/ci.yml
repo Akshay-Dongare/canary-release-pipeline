@@ -3,8 +3,10 @@ name: CI
 on:
   pull_request:
     branches: [dev, main, "release/*"]
+  # A release's pull request into main is opened by GITHUB_TOKEN, which starts no workflows,
+  # so the checks it needs come from the push to the release branch.
   push:
-    branches: [dev]
+    branches: [dev, "release/*"]
 
 permissions:
   contents: read
