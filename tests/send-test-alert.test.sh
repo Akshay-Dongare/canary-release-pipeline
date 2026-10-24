@@ -64,14 +64,19 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
 python3 - "$port" >/dev/null 2>&1 <<'EOF' &
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
+posted = []
 class H(BaseHTTPRequestHandler):
     def do_POST(self):
+        posted.append(True)
         self.send_response(400)
         self.end_headers()
         self.wfile.write(b'{"message":"bad alert"}')
     def log_message(self, *a):
         pass
-HTTPServer(("127.0.0.1", int(sys.argv[1])), H).handle_request()
+# Serve until the POST arrives; the readiness probe's empty connection must not end the server.
+server = HTTPServer(("127.0.0.1", int(sys.argv[1])), H)
+while not posted:
+    server.handle_request()
 EOF
 server=$!
 for _ in $(seq 1 20); do
