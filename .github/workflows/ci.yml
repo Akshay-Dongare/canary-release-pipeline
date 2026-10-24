@@ -51,6 +51,9 @@ jobs:
       - name: Canary gate
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
+      - name: Release notification script
+        run: tests/notify-discord.test.sh
+
       - name: Test alert script
         run: tests/send-test-alert.test.sh
 
