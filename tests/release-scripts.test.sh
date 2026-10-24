@@ -53,10 +53,22 @@ fi
 check "the stand-in is built with its version and failure ratio" 0 \
   "--build-arg STANDIN_VERSION=2.0.0 --build-arg FAIL_RATIO=0.2" \
   choose STANDIN_VERSION=2.0.0 STANDIN_FAIL_RATIO=0.2
-check "the stand-in image is named after both" 0 "image=coffee-standin:2.0.0-fail0.2" \
+check "the stand-in image is named after all three" 0 "image=coffee-standin:2.0.0-fail0.2-latency0" \
   choose STANDIN_VERSION=2.0.0 STANDIN_FAIL_RATIO=0.2
-check "the failure ratio defaults to 0" 0 "image=coffee-standin:1.0.0-fail0" \
+check "the failure ratio defaults to 0" 0 "image=coffee-standin:1.0.0-fail0-latency0" \
   choose STANDIN_VERSION=1.0.0
+check "the stand-in is built with its latency" 0 "--build-arg LATENCY_SECONDS=0.3" \
+  choose STANDIN_VERSION=2.0.0 STANDIN_LATENCY=0.3
+check "a slow stand-in's image names its latency" 0 "image=coffee-standin:2.0.0-fail0-latency0.3" \
+  choose STANDIN_VERSION=2.0.0 STANDIN_LATENCY=0.3
+check "the latency defaults to 0" 0 "--build-arg LATENCY_SECONDS=0" \
+  choose STANDIN_VERSION=1.0.0
+check "a negative latency is refused" 1 "seconds below 10" \
+  choose STANDIN_VERSION=1.0.0 STANDIN_LATENCY=-1
+check "a non-numeric latency is refused" 1 "seconds below 10" \
+  choose STANDIN_VERSION=1.0.0 STANDIN_LATENCY=slow
+check "a latency of 10 seconds or more is refused" 1 "seconds below 10" \
+  choose STANDIN_VERSION=1.0.0 STANDIN_LATENCY=10
 check "a two-part version is refused" 1 "MAJOR.MINOR.PATCH" \
   choose STANDIN_VERSION=1.2
 check "a ratio above 1 is refused" 1 "from 0 to 1" \
