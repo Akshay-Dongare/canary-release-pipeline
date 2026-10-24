@@ -63,14 +63,14 @@ request takes its checks from the push to the release branch:
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally.
-- **Test**: the release version rules, the release script and notification tests, the canary
-  gate unit tests, the test alert script tests, the monitoring config and rule tests, and the
+- **Test**: the release version rules, the release script, notification, and GitHub API tests,
+  the canary gate unit tests, the test alert script tests, the monitoring config and rule tests, and the
   canary routing test against stand-in containers.
 
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/send-test-alert.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/send-test-alert.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
 ```
 
 ## Git workflow
@@ -102,24 +102,35 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 
 ## Cutting a release
 
-Pushing a `release/*` branch starts the [release workflow](.github/workflows/release.yml).
-Its first job reads the version from the branch name and fails unless the branch is named
-`release/MAJOR.MINOR.PATCH`, for example `release/1.2.0`.
+Releases follow Semantic Versioning from `0.1.0`. The API is a demo app's, so the project
+makes no 1.0.0 stability promise. A fix bumps the patch number; a feature or a breaking change
+bumps the minor number. A number is never reused, even when its canary is rolled back.
+
+Pushing a `release/*` branch starts CI and the [release workflow](.github/workflows/release.yml).
+The workflow reads the version from the branch name, failing unless it is
+`release/MAJOR.MINOR.PATCH`, checks that the branch contains `main`, and opens a
+`chore(release): X.Y.Z` pull request into `main`, which takes its Lint and Test checks from CI
+on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
+pull requests" is on in Settings, Actions, General; otherwise the run fails with a link to open
+it by hand.
 
 Branch protection blocks deleting release branches, so check the version with a dry run on
-`dev` before cutting one:
+`dev` first:
 
 ```bash
-gh workflow run release.yml --ref dev -f version=1.2.0
+gh workflow run release.yml --ref dev -f version=0.1.0
 ```
 
-Then cut the release branch from an up-to-date `dev` and push it:
+Then cut the release branch from an up-to-date `dev`, merge `main` into it, and push it. Each
+release reaches `main` as a merge commit that `dev` never gets, so without that merge the pull
+request could never be up to date:
 
 ```bash
-git switch dev && git pull --ff-only && git switch -c release/1.2.0 && git push -u origin release/1.2.0
+git switch dev && git pull --ff-only && git fetch origin main && git switch -c release/0.1.0 && git merge --no-edit origin/main && git push -u origin release/0.1.0
 ```
 
-`tests/resolve-release-version.test.sh` covers the version rules.
+`tests/resolve-release-version.test.sh` covers the version rules and `tests/github-api.test.sh`
+the pull request.
 
 ## License
 

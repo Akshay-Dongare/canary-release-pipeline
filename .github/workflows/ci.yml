@@ -57,6 +57,9 @@ jobs:
       - name: Release notification script
         run: tests/notify-discord.test.sh
 
+      - name: GitHub API script
+        run: tests/github-api.test.sh
+
       - name: Test alert script
         run: tests/send-test-alert.test.sh
 
