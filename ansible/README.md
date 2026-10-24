@@ -37,7 +37,8 @@ reservation.
 
 [`provision.yml`](provision.yml) configures the staging and production VMs the same way:
 
-- Installs `docker.io`, `docker-compose-v2`, `ansible-core`, `python3`, and `curl`. nginx runs
+- Installs `docker.io`, `docker-compose-v2`, `docker-buildx`, `ansible-core`, `python3`, and
+  `curl`. Without buildx, `docker build` falls back to the deprecated legacy builder. nginx runs
   as a container in the [compose stack](../deploy/README.md).
 - Creates `gh-runner`, a local system user that may run Docker and owns `/opt/coffee`. The VM host
   resolves directory accounts through sssd, so a plain name such as `runner` can be a real person's
