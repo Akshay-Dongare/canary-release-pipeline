@@ -129,6 +129,11 @@ request could never be up to date:
 git switch dev && git pull --ff-only && git fetch origin main && git switch -c release/0.1.0 && git merge --no-edit origin/main && git push -u origin release/0.1.0
 ```
 
+A release branch pushed without `main` fails the release workflow. Release branches take only
+pull requests, so bring `main` in through one: the error prints the branch to cut from the
+release branch, merge `main` into, and open a pull request from. Merging that pull request
+reruns the release workflow, which then opens the pull request into `main`.
+
 Merging that pull request releases the version to production through the
 [canary release workflow](deploy/README.md#releasing-a-canary), which tags the merge commit
 `vX.Y.Z` once the release reaches production.
