@@ -146,6 +146,62 @@ else
   fail_case "an unknown command is refused" "$(cat "$work/out")"
 fi
 
+sha=0123456789abcdef0123456789abcdef01234567
+other=fedcba9876543210fedcba9876543210fedcba98
+pulls_for_sha="\"GET /repos/octo/coffee/commits/$sha/pulls\""
+
+routes "{$pulls_for_sha: {\"status\": 200, \"body\": [
+  {\"merge_commit_sha\": \"$other\", \"head\": {\"ref\": \"feat/1-open\"}},
+  {\"merge_commit_sha\": \"$sha\", \"head\": {\"ref\": \"release/0.1.0\"}}]}}"
+if api merged-branch "$sha" >"$work/out" 2>"$work/err" && [[ $(cat "$work/out") == release/0.1.0 ]]; then
+  ok "the merged branch is the pull request merged as that commit"
+else
+  fail_case "the merged branch is the pull request merged as that commit" "$(cat "$work/out" "$work/err")"
+fi
+
+routes "{$pulls_for_sha: {\"status\": 200, \"body\": [{\"merge_commit_sha\": \"$other\", \"head\": {\"ref\": \"feat/1-open\"}}]}}"
+if api merged-branch "$sha" >"$work/out" 2>&1; then
+  fail_case "a commit no pull request merged is refused" "exit 0: $(cat "$work/out")"
+elif grep -q "No pull request was merged as $sha" "$work/out"; then
+  ok "a commit no pull request merged is refused"
+else
+  fail_case "a commit no pull request merged is refused" "$(cat "$work/out")"
+fi
+
+if api merged-branch main >"$work/out" 2>&1; then
+  fail_case "a malformed commit is refused" "exit 0"
+elif grep -q "not a full commit SHA" "$work/out"; then
+  ok "a malformed commit is refused"
+else
+  fail_case "a malformed commit is refused" "$(cat "$work/out")"
+fi
+
+routes '{"POST /repos/octo/coffee/git/refs": {"status": 201, "body": {"ref": "refs/tags/v0.1.0"}}}'
+if api tag 0.1.0 "$sha" >"$work/out" 2>&1 && grep -q "v0.1.0" "$work/out" &&
+  requests "assert json.loads(r[0]['body']) == {'ref': 'refs/tags/v0.1.0', 'sha': '$sha'}, r"; then
+  ok "a released version tags its commit"
+else
+  fail_case "a released version tags its commit" "$(cat "$work/out")"
+fi
+
+routes '{"POST /repos/octo/coffee/git/refs": {"status": 422, "body": {"message": "Reference already exists"}}}'
+if api tag 0.1.0 "$sha" >"$work/out" 2>&1; then
+  fail_case "an existing tag is refused" "exit 0"
+elif grep -q "v0.1.0 already exists" "$work/out" && grep -q "never reused" "$work/out"; then
+  ok "an existing tag is refused, since versions are never reused"
+else
+  fail_case "an existing tag is refused" "$(cat "$work/out")"
+fi
+
+routes '{"POST /repos/octo/coffee/git/refs": {"status": 201, "body": {}}}'
+if api tag v0.1.0 "$sha" >"$work/out" 2>&1; then
+  fail_case "a malformed tag version is refused" "exit 0"
+elif grep -q "MAJOR.MINOR.PATCH" "$work/out" && requests "assert r == [], r"; then
+  ok "a malformed tag version is refused before any request"
+else
+  fail_case "a malformed tag version is refused before any request" "$(cat "$work/out")"
+fi
+
 routes "{$none_open, $created, $assigned, $labelled}"
 api open-pr 0.1.0 >"$work/out" 2>&1
 routes "{$none_open, \"POST /repos/octo/coffee/pulls\": {\"status\": 422, \"body\": {\"message\": \"Validation Failed\"}}}"
