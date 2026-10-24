@@ -80,6 +80,7 @@ assert 'head=octo:release/0.1.0' in r[0]['path'] and 'base=main' in r[0]['path']
 p = json.loads(r[1]['body'])
 assert (p['title'], p['head'], p['base']) == ('chore(release): 0.1.0', 'release/0.1.0', 'main'), p
 assert 'https://github.example/runs/7' in p['body'], p
+assert 'as a canary' in p['body'] and 'as the only track' in p['body'] and 'v0.1.0' in p['body'], p
 assert json.loads(r[2]['body']) == {'assignees': ['octo']}, r[2]
 assert json.loads(r[3]['body']) == {'labels': ['deployment']}, r[3]"; then
   ok "a release opens its pull request into main, assigned and labelled"

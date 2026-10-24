@@ -61,8 +61,9 @@ print(json.dumps({
     "head": branch,
     "base": "main",
     "body": f"Release {version}, from {tick}{branch}{tick} into {tick}main{tick}. Merging it "
-            f"starts the canary release on production, and a promoted release is tagged "
-            f"{tick}v{version}{tick}.\n\nOpened by the [release workflow]({run}).",
+            f"releases {version} to production: as a canary when a stable track is running, "
+            f"or as the only track when none is. Once it reaches production, the merge commit "
+            f"is tagged {tick}v{version}{tick}.\n\nOpened by the [release workflow]({run}).",
 }))' "$version" "$branch" "${RUN_URL:-$server/$repo/actions}")"
   call POST "/repos/$repo/pulls" "$payload"
   if [[ $status == 403 ]] && grep -qi 'not permitted to create or approve pull requests' "$body_file"; then
