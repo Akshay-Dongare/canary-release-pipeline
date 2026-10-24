@@ -157,8 +157,9 @@ It validates the Prometheus config, runs the rule unit tests in
 [`prometheus/tests/`](prometheus/tests/), validates the Alertmanager config, confirms that
 critical canary alerts route to Discord, and checks that every dashboard panel uses the
 provisioned data source and queries only series that `recording.yml` records. The Prometheus and
-Alertmanager tools run inside the pinned `prom/prometheus` and `prom/alertmanager` images, so
-local and CI runs use the same versions. Docker must be running.
+Alertmanager tools run inside the `prom/prometheus` and `prom/alertmanager` images that
+[`deploy/compose.yml`](../deploy/compose.yml) pins, so local runs, CI, and the VMs use the same
+versions, and a version bump there moves all three. Docker must be running.
 
 The canary gate has its own unit tests, including runs against a fake Prometheus server:
 
