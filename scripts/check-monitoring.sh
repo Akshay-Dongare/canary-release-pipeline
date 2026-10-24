@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
-# Validates the monitoring config and runs the rule unit tests inside the pinned images.
+# Validates the monitoring config and runs the rule unit tests inside the images the VMs run.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-prometheus_image="prom/prometheus:v3.15.1"
-alertmanager_image="prom/alertmanager:v0.34.1"
+
+# deploy/compose.yml is the one pin, so a Dependabot bump moves the deploy and these checks together.
+compose_image() {
+  local image
+  image="$(awk -v repo="$1" '$1 == "image:" && index($2, repo ":") == 1 { print $2 }' "$root/deploy/compose.yml")"
+  [[ $image == "$1":* && $image != *$'\n'* ]] || {
+    echo "::error::deploy/compose.yml must pin exactly one $1 image." >&2
+    exit 1
+  }
+  echo "$image"
+}
+prometheus_image="$(compose_image prom/prometheus)"
+alertmanager_image="$(compose_image prom/alertmanager)"
 
 in_prometheus() {
   docker run --rm --entrypoint sh -v "$root/monitoring:/monitoring:ro" \
