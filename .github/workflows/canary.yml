@@ -84,10 +84,13 @@ jobs:
         if: inputs.action == 'canary'
         id: gate
         continue-on-error: true
-        run: python3 scripts/canary_gate.py --prometheus http://127.0.0.1:9090 --window "$WINDOW"
+        run: |
+          set -o pipefail
+          python3 scripts/canary_gate.py --prometheus http://127.0.0.1:9090 --window "$WINDOW" | tee "$RUNNER_TEMP/canary-report.txt"
 
       - name: Promote the canary
         if: inputs.action == 'canary' && steps.gate.outputs.decision == 'promote'
+        id: promote
         run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=promote
 
       # always(): a canary that failed to start or to serve traffic is rolled back too.
@@ -103,3 +106,17 @@ jobs:
             echo "::error::The canary gate did not decide, because an earlier step failed, so the canary was rolled back. A release never promotes without a decision."
           fi
           exit 1
+
+      # A notification never changes the release outcome, so a failed post does not fail the run.
+      - name: Post the outcome to Discord
+        if: always() && inputs.action == 'canary'
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          OUTCOME: ${{ steps.promote.outcome == 'success' && 'promoted' || 'rolled-back' }}
+          DECISION: ${{ steps.gate.outputs.decision }}
+          IMAGE: ${{ steps.image.outputs.image }}
+          TARGET: ${{ inputs.target }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_FILE: ${{ runner.temp }}/canary-report.txt
+        run: scripts/release/notify-discord.sh
