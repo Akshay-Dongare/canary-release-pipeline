@@ -20,6 +20,10 @@ on:
         description: Share of GET /coffees the stand-in answers with 500, when image is empty
         type: string
         default: "0"
+      standin_latency:
+        description: Seconds the stand-in waits before every response, when image is empty
+        type: string
+        default: "0"
       canary_weight:
         description: Canary share of requests, 1 to 99
         type: string
@@ -49,6 +53,7 @@ jobs:
       INPUT_IMAGE: ${{ inputs.image }}
       STANDIN_VERSION: ${{ inputs.standin_version }}
       STANDIN_FAIL_RATIO: ${{ inputs.standin_fail_ratio }}
+      STANDIN_LATENCY: ${{ inputs.standin_latency }}
       CANARY_WEIGHT: ${{ inputs.canary_weight }}
       WINDOW: ${{ inputs.window }}
     steps:
