@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Resolves the release version from a release/MAJOR.MINOR.PATCH branch or a dry-run input.
+# Resolves the release version from a release/MAJOR.MINOR.PATCH branch, the release branch a
+# push to main merged (MERGED_REF), or a dry-run input.
 set -euo pipefail
 
 semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
@@ -15,6 +16,11 @@ fail() {
 case ${EVENT_NAME:-} in
   push)
     ref=${REF_NAME:-}
+    if [[ $ref == main ]]; then
+      ref=${MERGED_REF:-}
+      [[ $ref == release/* && ${ref#release/} =~ $semver ]] ||
+        fail "main only takes release branches, but this push merged '$ref'. Merge release/MAJOR.MINOR.PATCH branches into main."
+    fi
     version=${ref#release/}
     if [[ $ref != release/* || ! $version =~ $semver ]]; then
       fail "Branch '$ref' is not a release branch. Name release branches release/MAJOR.MINOR.PATCH, for example release/1.2.0."

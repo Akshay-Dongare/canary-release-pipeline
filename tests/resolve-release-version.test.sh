@@ -54,6 +54,8 @@ expect "push accepts multi-digit parts" 0 "version=10.20.30" -- \
   EVENT_NAME=push REF_NAME=release/10.20.30
 expect "dispatch is a dry run" 0 "version=1.2.3" "dry_run=true" -- \
   EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3
+expect "a push to main releases the merged release branch" 0 "version=0.1.0" "dry_run=false" -- \
+  EVENT_NAME=push REF_NAME=main MERGED_REF=release/0.1.0
 
 expect "push rejects two-part versions" 1 "release/MAJOR.MINOR.PATCH" -- \
   EVENT_NAME=push REF_NAME=release/1.2
@@ -78,6 +80,14 @@ expect "dispatch rejects trailing whitespace" 1 "MAJOR.MINOR.PATCH" -- \
   EVENT_NAME=workflow_dispatch "INPUT_VERSION=1.2.3 "
 expect "other events cannot release" 1 "cannot start a release" -- \
   EVENT_NAME=pull_request REF_NAME=release/1.2.3
+expect "main refuses a merged feature branch" 1 "main only takes release branches" "feat/12-thing" -- \
+  EVENT_NAME=push REF_NAME=main MERGED_REF=feat/12-thing
+expect "main refuses a malformed release branch" 1 "main only takes release branches" -- \
+  EVENT_NAME=push REF_NAME=main MERGED_REF=release/0.1
+expect "main refuses a push that merged nothing" 1 "main only takes release branches" -- \
+  EVENT_NAME=push REF_NAME=main MERGED_REF=
+expect "a merged ref only counts on main" 1 "release/MAJOR.MINOR.PATCH" -- \
+  EVENT_NAME=push REF_NAME=dev MERGED_REF=release/0.1.0
 
 if env -i PATH="$PATH" EVENT_NAME=push REF_NAME=release/1.2.3 "$script" \
   >/dev/null 2>"$work/stderr"; then

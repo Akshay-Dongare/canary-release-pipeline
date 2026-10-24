@@ -1,6 +1,9 @@
 name: Canary release
 
 on:
+  # Merging a release's pull request into main releases it to production.
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -41,26 +44,66 @@ on:
 permissions:
   contents: read
 
+# A push to main has no inputs, so it releases on production with the input defaults.
 concurrency:
-  group: release-${{ inputs.target }}
+  group: release-${{ inputs.target || 'production' }}
   cancel-in-progress: false
 
 jobs:
   release:
-    name: ${{ inputs.action }} on ${{ inputs.target }}
-    runs-on: [self-hosted, "${{ inputs.target }}"]
+    name: ${{ inputs.action || 'release' }} on ${{ inputs.target || 'production' }}
+    runs-on: [self-hosted, "${{ inputs.target || 'production' }}"]
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      released: ${{ steps.deploy.outcome == 'success' || steps.promote.outcome == 'success' }}
     env:
       INPUT_IMAGE: ${{ inputs.image }}
-      STANDIN_VERSION: ${{ inputs.standin_version }}
       STANDIN_FAIL_RATIO: ${{ inputs.standin_fail_ratio }}
       STANDIN_LATENCY: ${{ inputs.standin_latency }}
-      CANARY_WEIGHT: ${{ inputs.canary_weight }}
-      WINDOW: ${{ inputs.window }}
+      CANARY_WEIGHT: ${{ inputs.canary_weight || '10' }}
+      WINDOW: ${{ inputs.window || '5m' }}
+      TARGET: ${{ inputs.target || 'production' }}
     steps:
       - uses: actions/checkout@v7
 
+      - name: Find the merged release branch
+        if: github.event_name == 'push'
+        id: merged
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          branch="$(scripts/release/github-api.sh merged-branch "$GITHUB_SHA")"
+          echo "branch=$branch" >>"$GITHUB_OUTPUT"
+
+      - name: Resolve the release version
+        if: github.event_name == 'push'
+        id: version
+        env:
+          EVENT_NAME: push
+          REF_NAME: main
+          MERGED_REF: ${{ steps.merged.outputs.branch }}
+        run: scripts/resolve-release-version.sh
+
+      # The first release on a VM has no stable track to compare a canary with.
+      - name: Choose the action
+        id: plan
+        env:
+          INPUT_ACTION: ${{ inputs.action }}
+        run: |
+          action=${INPUT_ACTION:-canary}
+          if [[ -z $INPUT_ACTION ]] && [[ -z "$(docker ps -q --filter label=com.docker.compose.project=coffee --filter label=com.docker.compose.service=app-stable)" ]]; then
+            action=deploy
+          fi
+          echo "action=$action" >>"$GITHUB_OUTPUT"
+          echo "Releasing with action=$action on $TARGET."
+
       - name: Choose the image
         id: image
+        env:
+          STANDIN_VERSION: ${{ steps.version.outputs.version || inputs.standin_version }}
         run: scripts/release/choose-image.sh
 
       - name: Sync the stack and start monitoring
@@ -70,23 +113,24 @@ jobs:
         run: ansible-playbook -i localhost, -c local ansible/stack.yml
 
       - name: Deploy the image as the only track
-        if: inputs.action == 'deploy'
+        if: steps.plan.outputs.action == 'deploy'
+        id: deploy
         env:
           IMAGE: ${{ steps.image.outputs.image }}
         run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=deploy -e "image=$IMAGE"
 
       - name: Start the canary
-        if: inputs.action == 'canary'
+        if: steps.plan.outputs.action == 'canary'
         env:
           IMAGE: ${{ steps.image.outputs.image }}
         run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=start -e "image=$IMAGE" -e "canary_weight=$CANARY_WEIGHT"
 
       - name: Drive traffic for the analysis window plus 30 seconds
-        if: inputs.action == 'canary'
+        if: steps.plan.outputs.action == 'canary'
         run: scripts/release/drive-traffic.sh "$WINDOW"
 
       - name: Judge the canary
-        if: inputs.action == 'canary'
+        if: steps.plan.outputs.action == 'canary'
         id: gate
         continue-on-error: true
         run: |
@@ -94,13 +138,13 @@ jobs:
           python3 scripts/canary_gate.py --prometheus http://127.0.0.1:9090 --window "$WINDOW" | tee "$RUNNER_TEMP/canary-report.txt"
 
       - name: Promote the canary
-        if: inputs.action == 'canary' && steps.gate.outputs.decision == 'promote'
+        if: steps.plan.outputs.action == 'canary' && steps.gate.outputs.decision == 'promote'
         id: promote
         run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=promote
 
       # always(): a canary that failed to start or to serve traffic is rolled back too.
       - name: Roll the canary back
-        if: always() && inputs.action == 'canary' && steps.gate.outputs.decision != 'promote'
+        if: always() && steps.plan.outputs.action == 'canary' && steps.gate.outputs.decision != 'promote'
         env:
           DECISION: ${{ steps.gate.outputs.decision }}
         run: |
@@ -114,14 +158,30 @@ jobs:
 
       # A notification never changes the release outcome, so a failed post does not fail the run.
       - name: Post the outcome to Discord
-        if: always() && inputs.action == 'canary'
+        if: always() && steps.plan.outputs.action == 'canary'
         continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           OUTCOME: ${{ steps.promote.outcome == 'success' && 'promoted' || 'rolled-back' }}
           DECISION: ${{ steps.gate.outputs.decision }}
           IMAGE: ${{ steps.image.outputs.image }}
-          TARGET: ${{ inputs.target }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPORT_FILE: ${{ runner.temp }}/canary-report.txt
         run: scripts/release/notify-discord.sh
+
+  # Only a release from main that reached production is tagged; a rolled-back one never is.
+  tag:
+    name: Tag the release
+    needs: release
+    if: github.event_name == 'push' && needs.release.outputs.released == 'true'
+    runs-on: [self-hosted, vm]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag the merge commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: scripts/release/github-api.sh tag "$VERSION" "$GITHUB_SHA"

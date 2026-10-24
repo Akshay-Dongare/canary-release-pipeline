@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Calls the GitHub API for the release workflows, as GITHUB_TOKEN.
-#   open-pr VERSION   opens the release/VERSION pull request into main, unless one is open
+#   open-pr VERSION     opens the release/VERSION pull request into main, unless one is open
+#   merged-branch SHA   prints the head branch of the pull request merged as SHA
+#   tag VERSION SHA     tags SHA as vVERSION
 set -euo pipefail
 
 fail() {
@@ -8,8 +10,8 @@ fail() {
   exit 1
 }
 
-usage="Usage: github-api.sh open-pr VERSION"
-[[ ${1:-} == open-pr ]] || fail "$usage"
+usage="Usage: github-api.sh open-pr VERSION | merged-branch SHA | tag VERSION SHA"
+[[ ${1:-} =~ ^(open-pr|merged-branch|tag)$ ]] || fail "$usage"
 [[ -n ${GITHUB_TOKEN:-} ]] || fail "GITHUB_TOKEN is not set. Pass secrets.GITHUB_TOKEN to the step."
 [[ -n ${GITHUB_REPOSITORY:-} ]] || fail "GITHUB_REPOSITORY is not set. Run inside GitHub Actions."
 
@@ -77,4 +79,35 @@ print(json.dumps({
   echo "Opened the pull request for $branch: $url"
 }
 
-open_pr "${2:-}"
+check_sha() {
+  [[ $1 =~ ^[0-9a-f]{40}$ ]] || fail "'$1' is not a full commit SHA."
+}
+
+merged_branch() {
+  local sha=$1 branch
+  check_sha "$sha"
+  call GET "/repos/$repo/commits/$sha/pulls"
+  [[ $status == 200 ]] || fail "GitHub refused to list the pull requests for $sha: $(message)."
+  # The commit also belongs to any open pull request that contains it; only the merge counts.
+  branch="$(field "next((p['head']['ref'] for p in d if p.get('merge_commit_sha') == '$sha'), '')")"
+  [[ -n $branch ]] || fail "No pull request was merged as $sha, so it is not a release."
+  echo "$branch"
+}
+
+tag_release() {
+  local version=$1 sha=$2
+  [[ $version =~ $semver ]] || fail "Version '$version' is not MAJOR.MINOR.PATCH, such as 0.1.0."
+  check_sha "$sha"
+  call POST "/repos/$repo/git/refs" "{\"ref\": \"refs/tags/v$version\", \"sha\": \"$sha\"}"
+  if [[ $status == 422 ]] && grep -q 'Reference already exists' "$body_file"; then
+    fail "v$version already exists. A version is never reused, so release the next one."
+  fi
+  [[ $status == 201 ]] || fail "GitHub refused the tag v$version: $(message)."
+  echo "Tagged $sha as v$version."
+}
+
+case $1 in
+  open-pr) open_pr "${2:-}" ;;
+  merged-branch) merged_branch "${2:-}" ;;
+  tag) tag_release "${2:-}" "${3:-}" ;;
+esac

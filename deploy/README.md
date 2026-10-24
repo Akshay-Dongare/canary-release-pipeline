@@ -70,6 +70,12 @@ staging or production runner:
 5. It posts the outcome to Discord, promoted in green or rolled back in red, with the VM, the
    image, the gate's report, and a link to the run. A failed post never changes the outcome.
 
+Merging a release's pull request into `main` starts it on production with the defaults. It finds
+the `release/X.Y.Z` branch the push merged and releases that version as a canary, or as the only
+track when production has no stable track yet, as on a fresh reservation. A release that
+reaches production tags the merge commit `vX.Y.Z`; a rolled-back one is never tagged. Until the
+app's image exists, the version is baked into the stand-in.
+
 `action=deploy` makes the image the only track, with no canary. Without an `image`, the
 workflow builds the stand-in app with `standin_version`, `standin_fail_ratio`, and
 `standin_latency` (seconds added to every response), so a release can be rehearsed before the
