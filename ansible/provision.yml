@@ -41,9 +41,10 @@
       register: control_node
       changed_when: false
 
-    - name: Install Docker, the Compose plugin, and Ansible
+    # Without the buildx plugin, docker build falls back to the deprecated legacy builder.
+    - name: Install Docker, its Compose and buildx plugins, and Ansible
       ansible.builtin.apt:
-        name: [docker.io, docker-compose-v2, ansible-core, python3, curl]
+        name: [docker.io, docker-compose-v2, docker-buildx, ansible-core, python3, curl]
         state: present
         update_cache: true
         cache_valid_time: 3600
