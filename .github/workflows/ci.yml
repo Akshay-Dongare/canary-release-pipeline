@@ -24,8 +24,9 @@ jobs:
       - name: Lint workflows
         run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
 
+      # Every tracked shell script, in any directory.
       - name: Lint shell scripts
-        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 scripts/*.sh tests/*.sh
+        run: git ls-files -z '*.sh' | xargs -0 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0
 
       - name: Build the Python linters
         run: docker build -q -t pipeline-lint .github/lint
