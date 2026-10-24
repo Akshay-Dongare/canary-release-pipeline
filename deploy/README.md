@@ -71,8 +71,9 @@ staging or production runner:
    image, the gate's report, and a link to the run. A failed post never changes the outcome.
 
 `action=deploy` makes the image the only track, with no canary. Without an `image`, the
-workflow builds the stand-in app with `standin_version` and `standin_fail_ratio`, so a release
-can be rehearsed before the app's image exists:
+workflow builds the stand-in app with `standin_version`, `standin_fail_ratio`, and
+`standin_latency` (seconds added to every response), so a release can be rehearsed before the
+app's image exists:
 
 ```bash
 gh workflow run canary.yml -f action=deploy -f standin_version=1.0.0
@@ -82,9 +83,14 @@ gh workflow run canary.yml -f action=deploy -f standin_version=1.0.0
 gh workflow run canary.yml -f action=canary -f standin_version=2.0.0 -f standin_fail_ratio=0.2
 ```
 
+```bash
+gh workflow run canary.yml -f action=canary -f standin_version=2.1.0 -f standin_latency=0.1
+```
+
 The first deploys a stable track. The second releases a canary that fails 20% of
-`GET /coffees`, which the gate rolls back. `-f target=staging` releases on staging, and
-`-f image=<image>` releases a real image.
+`GET /coffees`, and the third one that answers 100ms slower; the gate rolls back both, on error
+ratio and on p95 latency. `-f target=staging` releases on staging, and `-f image=<image>`
+releases a real image.
 
 ## Tests
 
