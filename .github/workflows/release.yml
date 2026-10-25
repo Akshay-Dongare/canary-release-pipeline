@@ -35,9 +35,58 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: scripts/resolve-release-version.sh
 
+  # A release first runs on staging as the only track and must pass its smoke tests; a failure
+  # stops it before its pull request into main opens, and posts to Discord.
+  staging:
+    name: Release on staging
+    needs: version
+    if: needs.version.outputs.dry_run == 'false'
+    runs-on: [self-hosted, staging]
+    # The canary workflow's group for staging, so two deploys never share the VM.
+    concurrency:
+      group: release-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Choose the image
+        id: image
+        env:
+          STANDIN_VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/release/choose-image.sh
+
+      - name: Sync the stack and start monitoring
+        env:
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: ansible-playbook -i localhost, -c local ansible/stack.yml
+
+      - name: Deploy the release as the only track
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: ansible-playbook -i localhost, -c local ansible/canary.yml -e canary_action=deploy -e "image=$IMAGE"
+
+      - name: Smoke-test the coffee and order routes
+        run: |
+          set -o pipefail
+          scripts/ci/run-suite.sh "Staging smoke tests" scripts/release/smoke-test.sh | tee "$RUNNER_TEMP/staging-report.txt"
+
+      # A notification never changes the outcome, so a failed post does not hide the failure.
+      - name: Post the failure to Discord
+        if: failure()
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          OUTCOME: staging-failed
+          IMAGE: ${{ steps.image.outputs.image }}
+          TARGET: staging
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_FILE: ${{ runner.temp }}/staging-report.txt
+        run: scripts/release/notify-discord.sh
+
   pull-request:
     name: Open the pull request into main
-    needs: version
+    needs: [version, staging]
     if: needs.version.outputs.dry_run == 'false'
     runs-on: [self-hosted, vm]
     permissions:

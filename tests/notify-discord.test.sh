@@ -54,6 +54,15 @@ assert fields['Decision'] == 'none', fields" \
 message "a missing report still posts" \
   "assert 'No gate report was recorded' in e['description'], e" \
   OUTCOME=rolled-back DECISION=undecided REPORT_FILE="$work/absent"
+printf 'FAIL GET /coffees: answered 500, want 200\nok   POST /orders answered 201\n' >"$work/smoke"
+message "a failed staging release is red, names staging, and carries the smoke report" \
+  "assert e['title'] == 'Release failed on staging' and e['color'] == 0xE74C3C, e
+assert 'FAIL GET /coffees' in e['description'] and 'canary gate' not in e['description'], e
+assert fields['VM'] == 'staging' and fields['Decision'] == 'none', fields" \
+  OUTCOME=staging-failed DECISION= TARGET=staging REPORT_FILE="$work/smoke"
+message "a failed staging release without a report says the release stopped" \
+  "assert 'staging checks failed' in e['description'] and 'canary gate' not in e['description'], e" \
+  OUTCOME=staging-failed DECISION= TARGET=staging REPORT_FILE="$work/absent"
 python3 -c "print('x' * 9000)" >"$work/long"
 message "a long report fits Discord's description limit" \
   "assert len(e['description']) <= 4096, len(e['description'])" \
@@ -61,7 +70,7 @@ message "a long report fits Discord's description limit" \
 
 if notify NOTIFY_DRY_RUN=1 OUTCOME=maybe >/dev/null 2>"$work/err"; then
   fail_case "an unknown outcome is refused" "exit 0"
-elif grep -q "promoted or rolled-back" "$work/err"; then
+elif grep -q "promoted, rolled-back, or staging-failed" "$work/err"; then
   ok "an unknown outcome is refused with the choices"
 else
   fail_case "an unknown outcome is refused" "$(cat "$work/err")"
