@@ -14,11 +14,12 @@ reservation.
    once per VM. Type it within two minutes; the VM drops a login that waits longer.
 
    ```bash
-   mkdir -p ~/.cache/coffee-pipeline && ssh -fNM -o ControlPersist=10h -o ControlPath=~/.cache/coffee-pipeline/cm-%C -o UserKnownHostsFile=~/.cache/coffee-pipeline/known_hosts -o StrictHostKeyChecking=accept-new <ssh-user>@<vm-address>
+   mkdir -p ~/.cache/coffee-pipeline && ssh -fNM -o ControlPersist=10h -o ServerAliveInterval=60 -o ControlPath=~/.cache/coffee-pipeline/cm-%C -o UserKnownHostsFile=~/.cache/coffee-pipeline/known_hosts -o StrictHostKeyChecking=accept-new <ssh-user>@<vm-address>
    ```
 
-   Host keys go to `~/.cache/coffee-pipeline/known_hosts`, never `~/.ssh/known_hosts`. Delete it when a
-   new reservation reuses an address with a new key.
+   The keepalive every 60 seconds stops the network dropping the idle session; without it, one
+   died four hours in. Host keys go to `~/.cache/coffee-pipeline/known_hosts`, never `~/.ssh/known_hosts`.
+   Delete it when a new reservation reuses an address with a new key.
 3. Provision both VMs:
 
    ```bash
