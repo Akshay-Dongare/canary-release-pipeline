@@ -63,17 +63,17 @@ request takes its checks from the push to the release branch:
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally.
-- **Test**, once Lint passes: the release version rules, the release script, notification, and
-  GitHub API tests, the canary gate unit tests, the test alert script tests, the suite runner's
-  tests, the monitoring config and rule tests, and the canary routing test against stand-in
-  containers. Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so
+- **Test**, once Lint passes: the release version rules, the release script, notification,
+  GitHub API, and smoke test script tests, the canary gate unit tests, the test alert script
+  tests, the suite runner's tests, the monitoring config and rule tests, and the canary routing
+  test against stand-in containers. Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so
   any failing test fails the run, and writes its pass and fail counts and output to the job
   summary.
 
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
 ```
 
 ## Dependency updates
