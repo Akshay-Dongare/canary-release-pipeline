@@ -120,9 +120,11 @@ bumps the minor number. A number is never reused, even when its canary is rolled
 
 Pushing a `release/*` branch starts CI and the [release workflow](.github/workflows/release.yml).
 The workflow reads the version from the branch name, failing unless it is
-`release/MAJOR.MINOR.PATCH`, checks that the branch contains `main`, and opens a
-`chore(release): X.Y.Z` pull request into `main`, which takes its Lint and Test checks from CI
-on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
+`release/MAJOR.MINOR.PATCH`. It deploys the release on staging as the only track and
+smoke-tests `GET /coffees` and `POST /orders` through nginx; a failure stops the release, posts
+to Discord, and puts the smoke results in the job summary. Then it checks that the branch
+contains `main` and opens a `chore(release): X.Y.Z` pull request into `main`, which takes its
+Lint and Test checks from CI on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
 pull requests" is on in Settings, Actions, General; otherwise the run fails with a link to open
 it by hand.
 
