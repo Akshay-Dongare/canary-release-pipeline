@@ -98,6 +98,16 @@ The first deploys a stable track. The second releases a canary that fails 20% of
 ratio and on p95 latency. `-f target=staging` releases on staging, and `-f image=<image>`
 releases a real image.
 
+## Staging
+
+Every push to a `release/*` branch deploys that version on staging as the only track, through
+the same `ansible/canary.yml`, and runs [`scripts/release/smoke-test.sh`](../scripts/release/smoke-test.sh)
+through nginx: `GET /coffees` must answer 200 with a JSON list and `POST /orders` 201, each
+retried while the release warms up. A failure stops the release before its pull request into
+`main` opens and posts it to Discord in red. The routes are the stand-in's until the app lands.
+The staging job shares the canary workflow's `release-staging` group, so they never deploy at
+once. On a VM, `scripts/release/smoke-test.sh http://127.0.0.1` runs the same checks.
+
 ## Tests
 
 ```bash
