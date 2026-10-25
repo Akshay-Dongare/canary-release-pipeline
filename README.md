@@ -64,7 +64,8 @@ request takes its checks from the push to the release branch:
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally.
 - **Test**, once Lint passes: the release version rules, the release script, notification,
-  GitHub API, and smoke test script tests, the canary gate unit tests, the test alert script
+  GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
+  the canary gate unit tests, the test alert script
   tests, the suite runner's tests, the monitoring config and rule tests, and the canary routing
   test against stand-in containers. Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so
   any failing test fails the run, and writes its pass and fail counts and output to the job
@@ -73,7 +74,7 @@ request takes its checks from the push to the release branch:
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
 ```
 
 ## Dependency updates
@@ -82,8 +83,9 @@ Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly
 into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the two Dockerfiles'
 base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
 reads), and the lint tools in `.github/lint/requirements.txt`. CI checks each one like any other
-change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck) or
-the runner version in `ansible/runners.yml`, so those are bumped by hand.
+change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck), the k6
+image in `scripts/release/drive-traffic.sh`, or the runner version in `ansible/runners.yml`,
+so those are bumped by hand.
 
 ## Git workflow
 
@@ -121,8 +123,9 @@ bumps the minor number. A number is never reused, even when its canary is rolled
 Pushing a `release/*` branch starts CI and the [release workflow](.github/workflows/release.yml).
 The workflow reads the version from the branch name, failing unless it is
 `release/MAJOR.MINOR.PATCH`. It deploys the release on staging as the only track and
-smoke-tests `GET /coffees` and `POST /orders` through nginx; a failure stops the release, posts
-to Discord, and puts the smoke results in the job summary. Then it checks that the branch
+smoke-tests `GET /coffees` and `POST /orders` through nginx, then load-tests them with k6 for 30
+seconds against error and latency thresholds; a failure stops the release, posts to Discord, and
+puts the results in the job summary. Then it checks that the branch
 contains `main` and opens a `chore(release): X.Y.Z` pull request into `main`, which takes its
 Lint and Test checks from CI on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
 pull requests" is on in Settings, Actions, General; otherwise the run fails with a link to open
