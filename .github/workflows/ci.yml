@@ -71,6 +71,9 @@ jobs:
       - name: Test suite runner
         run: scripts/ci/run-suite.sh "Test suite runner" tests/run-suite.test.sh
 
+      - name: k6 traffic
+        run: scripts/ci/run-suite.sh "k6 traffic" tests/traffic.test.sh
+
       - name: Monitoring config and rules
         run: scripts/ci/run-suite.sh "Monitoring config and rules" scripts/check-monitoring.sh
 
