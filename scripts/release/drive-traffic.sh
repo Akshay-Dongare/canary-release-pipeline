@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# Sends GET /coffees and POST /orders through nginx for the analysis window plus 30 seconds.
+# Drives GET /coffees and POST /orders through nginx with k6: drive-traffic.sh [--thresholds] TIME.
+# For a canary it runs the analysis window plus 30 seconds without thresholds, since the gate
+# judges the canary; with --thresholds it runs TIME and fails on errors or slow answers.
 set -euo pipefail
 
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+k6_image="grafana/k6:2.2.0"
+thresholds=off
+if [[ ${1:-} == --thresholds ]]; then
+  thresholds=on
+  shift
+fi
 window=${1:-}
 url=${TRAFFIC_URL:-http://127.0.0.1:${HTTP_PORT:-80}}
 clients=${TRAFFIC_CLIENTS:-4}
@@ -16,20 +25,15 @@ case ${BASH_REMATCH[2]} in
   h) seconds=$((BASH_REMATCH[1] * 3600)) ;;
 esac
 # The extra 30 seconds keep the gate's window clear of whatever ran before this canary.
-seconds=$((seconds + 30))
+[[ $thresholds == on ]] || seconds=$((seconds + ${TRAFFIC_MARGIN_SECONDS:-30}))
 if [[ -n ${TRAFFIC_DRY_RUN:-} ]]; then
-  echo "would send traffic to $url for $seconds seconds"
+  echo "would run k6 against $url for $seconds seconds with $clients users, thresholds $thresholds"
   exit 0
 fi
 
-codes="$(mktemp)"
-trap 'rm -f "$codes"' EXIT
-end=$((SECONDS + seconds))
-for ((c = 0; c < clients; c++)); do
-  while ((SECONDS < end)); do
-    curl -s -o /dev/null -w '%{http_code}\n' "$url/coffees"
-    curl -s -o /dev/null -w '%{http_code}\n' -X POST "$url/orders"
-  done >>"$codes" &
-done
-wait
-sort "$codes" | uniq -c | awk -v s="$seconds" 'BEGIN { printf "Sent traffic for %d seconds:", s } { printf " %s x%d", $2, $1 } END { print "" }'
+args=(run --quiet)
+[[ $thresholds == on ]] || args+=(--no-thresholds)
+docker run --rm --network "${TRAFFIC_NETWORK:-host}" \
+  -v "$root/scripts/release/traffic.js:/traffic.js:ro" \
+  -e "BASE_URL=$url" -e "DURATION=${seconds}s" -e "VUS=$clients" \
+  "$k6_image" "${args[@]}" /traffic.js

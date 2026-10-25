@@ -82,6 +82,10 @@ check "minutes add 30 seconds of margin" 0 "for 330 seconds" traffic 5m
 check "seconds add 30 seconds of margin" 0 "for 75 seconds" traffic 45s
 check "hours add 30 seconds of margin" 0 "for 3630 seconds" traffic 1h
 check "a malformed window is refused" 1 "such as 5m" traffic "5 minutes"
+check "a canary window runs k6 without thresholds" 0 "thresholds off" traffic 5m
+check "--thresholds keeps the time as given" 0 "for 30 seconds" traffic --thresholds 30s
+check "--thresholds turns the thresholds on" 0 "thresholds on" traffic --thresholds 30s
+check "--thresholds still needs a duration" 1 "such as 5m" traffic --thresholds
 check "a missing window is refused" 1 "such as 5m" traffic
 
 if [[ $failures -ne 0 ]]; then
