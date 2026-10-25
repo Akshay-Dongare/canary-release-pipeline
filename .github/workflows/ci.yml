@@ -1,10 +1,11 @@
 name: CI
 
 on:
+  # Main takes only release pull requests, opened by GITHUB_TOKEN, which starts no workflows: a
+  # pull_request trigger for main only records an empty failed run, so their checks come from
+  # the push to the release branch.
   pull_request:
-    branches: [dev, main, "release/*"]
-  # A release's pull request into main is opened by GITHUB_TOKEN, which starts no workflows,
-  # so the checks it needs come from the push to the release branch.
+    branches: [dev, "release/*"]
   push:
     branches: [dev, "release/*"]
 
