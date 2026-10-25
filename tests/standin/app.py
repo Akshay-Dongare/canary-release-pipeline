@@ -15,7 +15,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NAME = os.environ.get("STANDIN_NAME") or socket.gethostname()
 VERSION = os.environ.get("STANDIN_VERSION", "0.0.0")
-FAIL_RATIO = float(os.environ.get("FAIL_RATIO", "0"))
+# Deliberate fault for the 0.0.4 rehearsal: this release fails at least a fifth of
+# GET /coffees, so staging must stop it before it reaches main.
+FAIL_RATIO = max(float(os.environ.get("FAIL_RATIO", "0")), 0.2)
 LATENCY_SECONDS = float(os.environ.get("LATENCY_SECONDS", "0"))
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
 COFFEES = [{"name": "Latte", "price": 5}, {"name": "Espresso", "price": 3}, {"name": "Cappuccino", "price": 4}]
