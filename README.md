@@ -56,10 +56,11 @@ labels `vm` plus `staging` or `production`. Workflows run only while a reservati
 
 ## Checks
 
-The [CI workflow](.github/workflows/ci.yml) runs on every pull request into `dev`, `main`, and
-`release/*`, and on every push to `dev` or a `release/*` branch. The release workflow opens a
-release's pull request into `main` with `GITHUB_TOKEN`, which starts no workflows, so that pull
-request takes its checks from the push to the release branch:
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request into `dev` and
+`release/*`, and on every push to `dev` or a `release/*` branch. `main` takes only release pull
+requests, which the release workflow opens with `GITHUB_TOKEN`; that starts no workflows, so a
+release pull request takes its checks from the push to the release branch, and CI does not
+listen for pull requests into `main`, where it would only record an empty failed run:
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally.
