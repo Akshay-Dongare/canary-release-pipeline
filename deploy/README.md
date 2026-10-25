@@ -62,7 +62,8 @@ staging or production runner:
 
 1. It syncs the stack with `ansible/stack.yml`.
 2. With `action=canary`, it starts the image as a canary at `canary_weight` (10% by default).
-3. It drives `GET /coffees` and `POST /orders` through nginx for the analysis window (`window`,
+3. It drives `GET /coffees` and `POST /orders` through nginx with k6
+   ([`scripts/release/traffic.js`](../scripts/release/traffic.js)) for the analysis window (`window`,
    5 minutes by default) plus 30 seconds, so the gate's window holds only this canary.
 4. It runs the [canary gate](../monitoring/README.md#canary-gate) over the window, promotes on
    `promote`, and otherwise rolls back and fails the run. A canary that fails to start or serve
@@ -97,6 +98,18 @@ The first deploys a stable track. The second releases a canary that fails 20% of
 `GET /coffees`, and the third one that answers 100ms slower; the gate rolls back both, on error
 ratio and on p95 latency. `-f target=staging` releases on staging, and `-f image=<image>`
 releases a real image.
+
+## Staging
+
+Every push to a `release/*` branch deploys that version on staging as the only track, through
+the same `ansible/canary.yml`, and runs [`scripts/release/smoke-test.sh`](../scripts/release/smoke-test.sh)
+through nginx: `GET /coffees` must answer 200 with a JSON list and `POST /orders` 201, each
+retried while the release warms up. Then k6 drives both routes for 30 seconds and fails the
+release if more than 1% of requests fail or p95 latency passes 500ms. A canary window runs the
+same script without thresholds, since the gate judges the canary. A failure stops the release
+before its pull request into `main` opens and posts it to Discord in red. The routes are the stand-in's until the app lands.
+The staging job shares the canary workflow's `release-staging` group, so they never deploy at
+once. On a VM, `scripts/release/smoke-test.sh http://127.0.0.1` runs the same checks.
 
 ## Tests
 

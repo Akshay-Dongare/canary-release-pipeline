@@ -14,11 +14,12 @@ reservation.
    once per VM. Type it within two minutes; the VM drops a login that waits longer.
 
    ```bash
-   mkdir -p ~/.cache/coffee-pipeline && ssh -fNM -o ControlPersist=10h -o ControlPath=~/.cache/coffee-pipeline/cm-%C -o UserKnownHostsFile=~/.cache/coffee-pipeline/known_hosts -o StrictHostKeyChecking=accept-new <ssh-user>@<vm-address>
+   mkdir -p ~/.cache/coffee-pipeline && ssh -fNM -o ControlPersist=10h -o ServerAliveInterval=60 -o ControlPath=~/.cache/coffee-pipeline/cm-%C -o UserKnownHostsFile=~/.cache/coffee-pipeline/known_hosts -o StrictHostKeyChecking=accept-new <ssh-user>@<vm-address>
    ```
 
-   Host keys go to `~/.cache/coffee-pipeline/known_hosts`, never `~/.ssh/known_hosts`. Delete it when a
-   new reservation reuses an address with a new key.
+   The keepalive every 60 seconds stops the network dropping the idle session; without it, one
+   died four hours in. Host keys go to `~/.cache/coffee-pipeline/known_hosts`, never `~/.ssh/known_hosts`.
+   Delete it when a new reservation reuses an address with a new key.
 3. Provision both VMs:
 
    ```bash
@@ -37,7 +38,8 @@ reservation.
 
 [`provision.yml`](provision.yml) configures the staging and production VMs the same way:
 
-- Installs `docker.io`, `docker-compose-v2`, `ansible-core`, `python3`, and `curl`. nginx runs
+- Installs `docker.io`, `docker-compose-v2`, `docker-buildx`, `ansible-core`, `python3`, and
+  `curl`. Without buildx, `docker build` falls back to the deprecated legacy builder. nginx runs
   as a container in the [compose stack](../deploy/README.md).
 - Creates `gh-runner`, a local system user that may run Docker and owns `/opt/coffee`. The VM host
   resolves directory accounts through sssd, so a plain name such as `runner` can be a real person's
