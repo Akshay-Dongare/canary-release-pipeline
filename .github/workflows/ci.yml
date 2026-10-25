@@ -39,32 +39,37 @@ jobs:
       - name: Lint Ansible
         run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint ansible-lint ansible/
 
+  # Tests run once lint passes. Each suite writes its results to the job summary.
   test:
     name: Test
+    needs: lint
     runs-on: [self-hosted, vm]
     steps:
       - uses: actions/checkout@v7
 
       - name: Release version rules
-        run: tests/resolve-release-version.test.sh
+        run: scripts/ci/run-suite.sh "Release version rules" tests/resolve-release-version.test.sh
 
       - name: Release scripts
-        run: tests/release-scripts.test.sh
+        run: scripts/ci/run-suite.sh "Release scripts" tests/release-scripts.test.sh
 
       - name: Canary gate
-        run: python3 -m unittest discover -s tests -p 'test_*.py'
+        run: scripts/ci/run-suite.sh "Canary gate" python3 -m unittest discover -s tests -p 'test_*.py'
 
       - name: Release notification script
-        run: tests/notify-discord.test.sh
+        run: scripts/ci/run-suite.sh "Release notification script" tests/notify-discord.test.sh
 
       - name: GitHub API script
-        run: tests/github-api.test.sh
+        run: scripts/ci/run-suite.sh "GitHub API script" tests/github-api.test.sh
 
       - name: Test alert script
-        run: tests/send-test-alert.test.sh
+        run: scripts/ci/run-suite.sh "Test alert script" tests/send-test-alert.test.sh
+
+      - name: Test suite runner
+        run: scripts/ci/run-suite.sh "Test suite runner" tests/run-suite.test.sh
 
       - name: Monitoring config and rules
-        run: scripts/check-monitoring.sh
+        run: scripts/ci/run-suite.sh "Monitoring config and rules" scripts/check-monitoring.sh
 
       - name: Canary routing
-        run: tests/canary-routing.test.sh
+        run: scripts/ci/run-suite.sh "Canary routing" tests/canary-routing.test.sh
