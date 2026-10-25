@@ -27,6 +27,20 @@ docker build -q -t traffic-test-standin:failing --build-arg FAIL_RATIO=0.5 "$roo
 docker run -d --rm --name "$net-healthy" --network "$net" traffic-test-standin:healthy >/dev/null
 docker run -d --rm --name "$net-failing" --network "$net" traffic-test-standin:failing >/dev/null
 
+# Requests sent before an app listens are refused and count as failures, so wait for both to
+# answer the probe their health check uses; Docker's own check only runs every 5 seconds.
+for name in healthy failing; do
+  for i in $(seq 1 50); do
+    docker exec "$net-$name" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=1)" \
+      >/dev/null 2>&1 && break
+    if [[ $i -eq 50 ]]; then
+      echo "FAIL the $name stand-in never answered /health"
+      exit 1
+    fi
+    sleep 0.2
+  done
+done
+
 drive() {
   local name=$1
   shift
