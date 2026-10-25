@@ -62,6 +62,9 @@ jobs:
       - name: GitHub API script
         run: scripts/ci/run-suite.sh "GitHub API script" tests/github-api.test.sh
 
+      - name: Smoke test script
+        run: scripts/ci/run-suite.sh "Smoke test script" tests/smoke-test.test.sh
+
       - name: Test alert script
         run: scripts/ci/run-suite.sh "Test alert script" tests/send-test-alert.test.sh
 
