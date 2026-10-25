@@ -71,6 +71,11 @@ jobs:
           set -o pipefail
           scripts/ci/run-suite.sh "Staging smoke tests" scripts/release/smoke-test.sh | tee "$RUNNER_TEMP/staging-report.txt"
 
+      - name: Load-test staging with k6
+        run: |
+          set -o pipefail
+          scripts/ci/run-suite.sh "Staging load test" scripts/release/drive-traffic.sh --thresholds 30s | tee -a "$RUNNER_TEMP/staging-report.txt"
+
       # A notification never changes the outcome, so a failed post does not hide the failure.
       - name: Post the failure to Discord
         if: failure()
