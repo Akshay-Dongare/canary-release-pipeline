@@ -150,8 +150,9 @@ bumps the minor number. A number is never reused, even when its canary is rolled
 
 Pushing a `release/*` branch starts CI and the [release workflow](.github/workflows/release.yml).
 The workflow reads the version from the branch name, failing unless it is
-`release/MAJOR.MINOR.PATCH`. It deploys the release on staging as the only track and
-smoke-tests `GET /coffees` and `POST /orders` through nginx, then load-tests them with k6 for 30
+`release/MAJOR.MINOR.PATCH`. It builds the app's image from the branch's `app/`, deploys it on
+staging as the only track, and
+smoke-tests `GET /coffees` and `POST /order` through nginx, then load-tests them with k6 for 30
 seconds against error and latency thresholds; a failure stops the release, posts to Discord, and
 puts the results in the job summary. Then it checks that the branch
 contains `main` and opens a `chore(release): X.Y.Z` pull request into `main`, which takes its

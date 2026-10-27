@@ -58,15 +58,15 @@ smoke() {
 }
 
 coffees='"GET /coffees": {"status": 200, "body": "[{\"name\": \"Latte\", \"price\": 5}]"}'
-ordered='"POST /orders": {"status": 201, "body": "{\"status\": \"ordered\"}"}'
+ordered='"POST /order": {"status": 201, "body": "{\"status\": \"ordered\"}"}'
 
 routes "{$coffees, $ordered}"
 if smoke && [[ $(grep -c '^ok ' "$work/out") -eq 2 ]] && python3 -c "import json, sys
 r = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 post = [q for q in r if q['method'] == 'POST'][0]
-assert post['path'] == '/orders' and post['type'] == 'application/json', post
-json.loads(post['body'])" "$work/requests.jsonl"; then
-  ok "a healthy app passes both checks, ordering with a JSON body"
+assert post['path'] == '/order' and post['type'] == 'application/json', post
+assert json.loads(post['body']) == {'coffeeId': 1, 'quantity': 1}, post" "$work/requests.jsonl"; then
+  ok "a healthy app passes both checks, ordering a coffee by its ID"
 else
   fail_case "a healthy app passes both checks" "$(cat "$work/out")"
 fi
@@ -74,7 +74,7 @@ fi
 routes "{\"GET /coffees\": {\"status\": 500, \"body\": \"boom\"}, $ordered}"
 if smoke; then
   fail_case "a failing coffee list fails" "exit 0"
-elif grep -q '^FAIL GET /coffees' "$work/out" && grep -q '500' "$work/out" && grep -q '^ok   POST /orders' "$work/out"; then
+elif grep -q '^FAIL GET /coffees' "$work/out" && grep -q '500' "$work/out" && grep -q '^ok   POST /order' "$work/out"; then
   ok "a failing coffee list fails, and the order check still runs"
 else
   fail_case "a failing coffee list fails" "$(cat "$work/out")"
@@ -89,10 +89,10 @@ else
   fail_case "a coffee list that is not JSON fails" "$(cat "$work/out")"
 fi
 
-routes "{$coffees, \"POST /orders\": {\"status\": 400, \"body\": \"bad order\"}}"
+routes "{$coffees, \"POST /order\": {\"status\": 400, \"body\": \"bad order\"}}"
 if smoke; then
   fail_case "a refused order fails" "exit 0"
-elif grep -q '^FAIL POST /orders' "$work/out" && grep -q '400' "$work/out"; then
+elif grep -q '^FAIL POST /order' "$work/out" && grep -q '400' "$work/out"; then
   ok "a refused order fails"
 else
   fail_case "a refused order fails" "$(cat "$work/out")"

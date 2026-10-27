@@ -12,19 +12,24 @@ on:
         options: [canary, deploy]
         default: canary
       image:
-        description: App image to run; empty builds the stand-in app from tests/standin
+        description: Image to run; empty builds one from source
         type: string
         default: ""
-      standin_version:
-        description: Version baked into the stand-in, when image is empty
+      source:
+        description: What to build when image is empty, app/ or the stand-in in tests/standin
+        type: choice
+        options: [app, standin]
+        default: app
+      version:
+        description: Version to tag the built image with; a push to main uses the release's
         type: string
-        default: "1.0.0"
+        default: "0.0.0"
       standin_fail_ratio:
-        description: Share of GET /coffees the stand-in answers with 500, when image is empty
+        description: Share of GET /coffees the stand-in answers with 500, for source standin
         type: string
         default: "0"
       standin_latency:
-        description: Seconds the stand-in waits before every response, when image is empty
+        description: Seconds the stand-in waits before every response, for source standin
         type: string
         default: "0"
       canary_weight:
@@ -61,6 +66,7 @@ jobs:
       released: ${{ steps.deploy.outcome == 'success' || steps.promote.outcome == 'success' }}
     env:
       INPUT_IMAGE: ${{ inputs.image }}
+      IMAGE_SOURCE: ${{ inputs.source || 'app' }}
       STANDIN_FAIL_RATIO: ${{ inputs.standin_fail_ratio }}
       STANDIN_LATENCY: ${{ inputs.standin_latency }}
       CANARY_WEIGHT: ${{ inputs.canary_weight || '10' }}
@@ -103,7 +109,7 @@ jobs:
       - name: Choose the image
         id: image
         env:
-          STANDIN_VERSION: ${{ steps.version.outputs.version || inputs.standin_version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version || inputs.version }}
         run: scripts/release/choose-image.sh
 
       - name: Sync the stack and start monitoring

@@ -54,7 +54,7 @@ assert fields['Decision'] == 'none', fields" \
 message "a missing report still posts" \
   "assert 'No gate report was recorded' in e['description'], e" \
   OUTCOME=rolled-back DECISION=undecided REPORT_FILE="$work/absent"
-printf 'FAIL GET /coffees: answered 500, want 200\nok   POST /orders answered 201\n' >"$work/smoke"
+printf 'FAIL GET /coffees: answered 500, want 200\nok   POST /order answered 201\n' >"$work/smoke"
 message "a failed staging release is red, names staging, and carries the smoke report" \
   "assert e['title'] == 'Release failed on staging' and e['color'] == 0xE74C3C, e
 assert 'FAIL GET /coffees' in e['description'] and 'canary gate' not in e['description'], e

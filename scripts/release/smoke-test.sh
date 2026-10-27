@@ -43,5 +43,5 @@ check() {
 }
 
 check "GET /coffees" 200 list GET /coffees
-check "POST /orders" 201 any POST /orders '{"coffee": "Latte", "quantity": 1}'
+check "POST /order" 201 any POST /order '{"coffeeId": 1, "quantity": 1}'
 exit "$failed"
