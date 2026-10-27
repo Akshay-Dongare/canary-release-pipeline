@@ -17,7 +17,8 @@ app.get('/coffees', (req, res) => {
 });
 
 app.post('/order', (req, res) => {
-	const { coffeeId, quantity } = req.body;
+	// Express 5 leaves req.body undefined when the request carries no JSON.
+	const { coffeeId, quantity } = req.body ?? {};
 
 	const coffee = store.findCoffee(coffeeId);
 	if (!coffee) {
