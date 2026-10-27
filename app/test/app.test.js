@@ -25,6 +25,11 @@ describe('Coffee ordering API', () => {
 			const res = await request(app).post('/order').send({ coffeeId: 999, quantity: 2 });
 			expect(res.statusCode).to.equal(400);
 		});
+
+		it('should return an error for an order without a JSON body', async () => {
+			const res = await request(app).post('/order');
+			expect(res.statusCode).to.equal(400);
+		});
 	});
 
 	describe('GET /orders', () => {
