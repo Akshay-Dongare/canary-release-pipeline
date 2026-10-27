@@ -48,7 +48,7 @@ serve() {
   done
 }
 
-# load <file>: four clients alternate GET /coffees and POST /orders until $work/stop exists,
+# load <file>: four clients alternate GET /coffees and POST /order until $work/stop exists,
 # appending each status code to <file>. Slow, mixed traffic keeps requests in flight
 # while containers stop, and nginx never retries a POST that reached a backend.
 load() {
@@ -58,7 +58,8 @@ load() {
     (
       while [[ ! -e $work/stop ]]; do
         curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$port/coffees"
-        curl -s -o /dev/null -w '%{http_code}\n' -X POST "http://127.0.0.1:$port/orders"
+        curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
+          -d '{"coffeeId": 1, "quantity": 1}' "http://127.0.0.1:$port/order"
       done >>"$1"
     ) &
   done
