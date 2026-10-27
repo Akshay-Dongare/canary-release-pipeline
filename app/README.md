@@ -30,6 +30,15 @@ npm --prefix app test
 The tests send requests with supertest and assert with chai under Jest, which writes coverage
 to `app/coverage/`.
 
+```bash
+npm --prefix app run lint
+```
+
+ESLint 10 reads [`eslint.config.js`](eslint.config.js): ESLint's recommended rules plus the
+recommended configs of eslint-plugin-security, eslint-plugin-no-unsanitized, and
+eslint-plugin-sonarjs. CI's Lint job runs the same command in `node:24.22.1-alpine`. The
+first setup's eslint-plugin-xss is dropped: its rules call context methods ESLint 10 removed.
+
 ## Versions
 
 `package-lock.json` pins every package, and Dependabot proposes updates weekly. Two holds:

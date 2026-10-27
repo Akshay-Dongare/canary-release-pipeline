@@ -39,4 +39,11 @@ describe('Coffee ordering API', () => {
 			expect(res.body).to.be.an('array');
 		});
 	});
+
+	describe('Response headers', () => {
+		it('should not name the framework', async () => {
+			const res = await request(app).get('/coffees');
+			expect(res.headers).to.not.have.property('x-powered-by');
+		});
+	});
 });
