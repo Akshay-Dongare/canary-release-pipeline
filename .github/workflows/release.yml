@@ -52,7 +52,7 @@ jobs:
       - name: Choose the image
         id: image
         env:
-          STANDIN_VERSION: ${{ needs.version.outputs.version }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: scripts/release/choose-image.sh
 
       - name: Sync the stack and start monitoring
