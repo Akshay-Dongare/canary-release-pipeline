@@ -138,9 +138,9 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - Conversations must be resolved before merging.
 - Force pushes and branch deletion are blocked.
 - The rules apply to administrators.
-- The CI workflow's `Lint` and `Test` jobs must pass, on a branch that is up to date with its
-  base. CI runs on the VM runners, so a pull request can merge only while a reservation is
-  up. The container build check joins these when the app's image build exists.
+- The CI workflow's `Lint`, `Test`, and `Build` jobs must pass, each reported by GitHub
+  Actions, on a branch that is up to date with its base. CI runs on the VM runners, so a pull
+  request can merge only while a reservation is up.
 
 ## Cutting a release
 
@@ -156,7 +156,7 @@ smoke-tests `GET /coffees` and `POST /order` through nginx, then load-tests them
 seconds against error and latency thresholds; a failure stops the release, posts to Discord, and
 puts the results in the job summary. Then it checks that the branch
 contains `main` and opens a `chore(release): X.Y.Z` pull request into `main`, which takes its
-Lint and Test checks from CI on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
+Lint, Test, and Build checks from CI on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
 pull requests" is on in Settings, Actions, General; otherwise the run fails with a link to open
 it by hand.
 
