@@ -62,7 +62,7 @@ staging or production runner:
 
 1. It syncs the stack with `ansible/stack.yml`.
 2. With `action=canary`, it starts the image as a canary at `canary_weight` (10% by default).
-3. It drives `GET /coffees` and `POST /orders` through nginx with k6
+3. It drives `GET /coffees` and `POST /order` through nginx with k6
    ([`scripts/release/traffic.js`](../scripts/release/traffic.js)) for the analysis window (`window`,
    5 minutes by default) plus 30 seconds, so the gate's window holds only this canary.
 4. It runs the [canary gate](../monitoring/README.md#canary-gate) over the window, promotes on
@@ -74,40 +74,42 @@ staging or production runner:
 Merging a release's pull request into `main` starts it on production with the defaults. It finds
 the `release/X.Y.Z` branch the push merged and releases that version as a canary, or as the only
 track when production has no stable track yet, as on a fresh reservation. A release that
-reaches production tags the merge commit `vX.Y.Z`; a rolled-back one is never tagged. Until the
-app's image exists, the version is baked into the stand-in.
+reaches production tags the merge commit `vX.Y.Z`; a rolled-back one is never tagged. The image
+is the app, built from that commit's `app/` as `coffee-app:X.Y.Z`.
 
-`action=deploy` makes the image the only track, with no canary. Without an `image`, the
-workflow builds the stand-in app with `standin_version`, `standin_fail_ratio`, and
-`standin_latency` (seconds added to every response), so a release can be rehearsed before the
-app's image exists:
+`action=deploy` makes the image the only track, with no canary. Without an `image`, a
+dispatched run builds the app from the dispatched commit, tagged with `version`. With
+`-f source=standin` it builds the stand-in instead, which takes `standin_fail_ratio` and
+`standin_latency` (seconds added to every response), so a rollback can be drilled without a
+release branch; the app refuses both, since a faulty app release is a change on its branch:
 
 ```bash
-gh workflow run canary.yml -f action=deploy -f standin_version=1.0.0
+gh workflow run canary.yml -f action=deploy -f source=standin -f version=1.0.0
 ```
 
 ```bash
-gh workflow run canary.yml -f action=canary -f standin_version=2.0.0 -f standin_fail_ratio=0.2
+gh workflow run canary.yml -f action=canary -f source=standin -f version=2.0.0 -f standin_fail_ratio=0.2
 ```
 
 ```bash
-gh workflow run canary.yml -f action=canary -f standin_version=2.1.0 -f standin_latency=0.1
+gh workflow run canary.yml -f action=canary -f source=standin -f version=2.1.0 -f standin_latency=0.1
 ```
 
 The first deploys a stable track. The second releases a canary that fails 20% of
 `GET /coffees`, and the third one that answers 100ms slower; the gate rolls back both, on error
 ratio and on p95 latency. `-f target=staging` releases on staging, and `-f image=<image>`
-releases a real image.
+releases an image that already exists on the VM.
 
 ## Staging
 
 Every push to a `release/*` branch deploys that version on staging as the only track, through
 the same `ansible/canary.yml`, and runs [`scripts/release/smoke-test.sh`](../scripts/release/smoke-test.sh)
-through nginx: `GET /coffees` must answer 200 with a JSON list and `POST /orders` 201, each
+through nginx: `GET /coffees` must answer 200 with a JSON list and `POST /order` with
+`{"coffeeId": 1, "quantity": 1}` 201, each
 retried while the release warms up. Then k6 drives both routes for 30 seconds and fails the
 release if more than 1% of requests fail or p95 latency passes 500ms. A canary window runs the
 same script without thresholds, since the gate judges the canary. A failure stops the release
-before its pull request into `main` opens and posts it to Discord in red. The routes are the stand-in's until the app lands.
+before its pull request into `main` opens and posts it to Discord in red.
 The staging job shares the canary workflow's `release-staging` group, so they never deploy at
 once. On a VM, `scripts/release/smoke-test.sh http://127.0.0.1` runs the same checks.
 
@@ -119,5 +121,5 @@ tests/canary-routing.test.sh
 
 It builds the stand-in app in [`tests/standin/`](../tests/standin/) as three versions and drives
 the playbook through a deploy, a 10% canary, a promotion, and a rollback, with four clients
-sending `GET /coffees` and `POST /orders` throughout. It needs Docker and Ansible, and takes
+sending `GET /coffees` and `POST /order` throughout. It needs Docker and Ansible, and takes
 about two minutes.
