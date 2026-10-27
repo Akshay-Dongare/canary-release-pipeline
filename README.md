@@ -94,18 +94,21 @@ listen for pull requests into `main`, where it would only record an empty failed
   test against stand-in containers. Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so
   any failing test fails the run, and writes its pass and fail counts and output to the job
   summary.
+- **Build**, once Test passes: builds the app's image from [`app/Dockerfile`](app/Dockerfile)
+  and checks it by running it: two stages, a non-root user, a health check that fails while
+  nothing listens and passes once the app runs, and no dev packages or tests inside.
 
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-npm --prefix app ci && npm --prefix app test && tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+npm --prefix app ci && npm --prefix app test && tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh && tests/app-image.test.sh
 ```
 
 ## Dependency updates
 
 Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
-into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the two Dockerfiles'
-base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
+into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the three Dockerfiles'
+base images (the app's Node minus new majors), the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
 reads), the lint tools in `.github/lint/requirements.txt`, and the app's npm packages in
 `app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
 change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6
