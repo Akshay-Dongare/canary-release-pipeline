@@ -83,7 +83,8 @@ tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/
 Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
 into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the two Dockerfiles'
 base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
-reads), and the lint tools in `.github/lint/requirements.txt`. CI checks each one like any other
+reads), the lint tools in `.github/lint/requirements.txt`, and the app's npm packages in
+`app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
 change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck), the k6
 image in `scripts/release/drive-traffic.sh`, or the runner version in `ansible/runners.yml`,
 so those are bumped by hand.
