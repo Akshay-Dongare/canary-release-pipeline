@@ -1,21 +1,43 @@
 # App
 
-A small coffee ordering service: Node.js and Express on port 3000, with its data held in memory.
+The coffee ordering service the pipeline ships: Node.js and Express on port 3000, with its
+data held in memory.
 
-## Run
+- `GET /coffees` lists the coffees, such as `{"id": 1, "name": "Latte", "price": 5}`.
+- `POST /order` with `{"coffeeId": 1, "quantity": 2}` places an order and answers 201 with its
+  `orderId` and `total`. An unknown or missing coffee ID answers 400.
+- `GET /orders` lists the orders placed since the process started.
+- `/` serves a page that lists the coffees and orders one per click.
+
+Nothing persists, so the stable and canary tracks each keep their own orders.
+
+## Run and test
+
+From the repository root, with Node.js 22.13 or later:
 
 ```bash
-npm install
+npm --prefix app ci
 ```
 
 ```bash
-node app.js
+npm --prefix app start
 ```
-
-Then open `http://localhost:3000`.
-
-## Test
 
 ```bash
-npm test
+npm --prefix app test
 ```
+
+The tests send requests with supertest and assert with chai under Jest, which writes coverage
+to `app/coverage/`.
+
+## Versions
+
+`package-lock.json` pins every package, and Dependabot proposes updates weekly. Two holds:
+
+- chai stays on 4: 5 and later load only as ES modules, which the tests' `require` cannot load.
+- `test-exclude` is overridden to 8.0.0, because `babel-plugin-istanbul` still asks for 7, whose
+  `glob` is deprecated. The two releases' code is identical. Drop the override once
+  `babel-plugin-istanbul` accepts 8.
+
+The page loads axios 1.21.0 from jsDelivr with a sha384 integrity hash, so a changed file is
+refused rather than run.

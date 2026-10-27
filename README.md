@@ -45,6 +45,26 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
 - [x] Deployment in a container
 
+## App
+
+[`app/`](app/) holds the coffee app, Node.js and Express on port 3000: `GET /coffees`,
+`POST /order` with `{"coffeeId": 1, "quantity": 2}`, and `GET /orders`. Install, run, and test
+it from the repository root with Node.js 22.13 or later:
+
+```bash
+npm --prefix app ci
+```
+
+```bash
+npm --prefix app start
+```
+
+```bash
+npm --prefix app test
+```
+
+Its [README](app/README.md) covers the routes, the version holds, and where it came from.
+
 ## Infrastructure
 
 Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
@@ -162,4 +182,5 @@ the pull request, the merged-branch lookup, and the tag.
 
 ## License
 
-Original work in this repository is under the [MIT License](LICENSE).
+Everything in this repository is under the [MIT License](LICENSE), including the coffee app in
+`app/`.
