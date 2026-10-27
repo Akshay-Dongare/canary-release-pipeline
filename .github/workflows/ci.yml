@@ -40,6 +40,12 @@ jobs:
       - name: Lint Ansible
         run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint ansible-lint ansible/
 
+      # npm ci installs the locked ESLint and plugins; npm needs a writable HOME for its cache.
+      - name: Lint the app
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/app:/app" -w /app node:24.22.1-alpine
+          sh -c "npm ci --no-audit --no-fund --no-update-notifier && npm run lint --no-update-notifier"
+
   # Tests run once lint passes. Each suite writes its results to the job summary.
   test:
     name: Test
