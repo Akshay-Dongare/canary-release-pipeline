@@ -11,8 +11,11 @@ const PORT = 3000;
 const app = express();
 
 app.disable('x-powered-by');
-// Scrapes are answered before the timer starts, so they are never counted.
+// Scrapes and health checks are answered before the timer starts, so they are never counted.
 app.get('/metrics', serveMetrics);
+app.get('/health', (req, res) => {
+	res.json({ status: 'ok' });
+});
 app.use(observeRequests);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));

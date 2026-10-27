@@ -9,6 +9,7 @@ data held in memory.
 - `GET /orders` lists the orders placed since the process started.
 - `/` serves a page that lists the coffees and orders one per click.
 - `GET /metrics` answers Prometheus's scrapes (see Metrics below).
+- `GET /health` answers `{"status": "ok"}` for the image's health check.
 
 Nothing persists, so the stable and canary tracks each keep their own orders.
 
@@ -57,6 +58,25 @@ ESLint 10 reads [`eslint.config.js`](eslint.config.js): ESLint's recommended rul
 recommended configs of eslint-plugin-security, eslint-plugin-no-unsanitized, and
 eslint-plugin-sonarjs. CI's Lint job runs the same command in `node:24.22.1-alpine`. The
 first setup's eslint-plugin-xss is dropped: its rules call context methods ESLint 10 removed.
+
+## Image
+
+[`Dockerfile`](Dockerfile) builds in two stages on `node:24.22.1-alpine`: the first runs
+`npm ci --omit=dev` from the lockfile, and the second copies those packages and the app's
+source and runs `node app.js` as the image's `node` user (uid 1000). Its health check probes
+`GET /health` with BusyBox `wget` every 5 seconds; that route, like `/metrics`, answers before
+the request timer, so probes and scrapes are never counted. From the repository root:
+
+```bash
+docker build -t coffee-app app
+```
+
+```bash
+docker run --rm -p 3000:3000 coffee-app
+```
+
+CI's Build job checks the image with
+[`tests/app-image.test.sh`](../tests/app-image.test.sh) once the tests pass.
 
 ## Versions
 
