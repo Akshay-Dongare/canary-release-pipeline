@@ -1,0 +1,38 @@
+'use strict';
+
+// The coffee ordering API: the menu, placing an order, and the orders placed so far.
+
+const path = require('path');
+const express = require('express');
+const store = require('./data');
+
+const PORT = 3000;
+const app = express();
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/coffees', (req, res) => {
+	res.json(store.listCoffees());
+});
+
+app.post('/order', (req, res) => {
+	const { coffeeId, quantity } = req.body;
+
+	const coffee = store.findCoffee(coffeeId);
+	if (!coffee) {
+		return res.status(400).json({ error: 'Invalid coffee ID' });
+	}
+
+	res.status(201).json(store.placeOrder(coffee, quantity));
+});
+
+app.get('/orders', (req, res) => {
+	res.json(store.listOrders());
+});
+
+app.listen(PORT, () => {
+	console.log(`Server started: http://localhost:${PORT}`);
+});
+
+module.exports = app;
