@@ -18,7 +18,8 @@ VERSION = os.environ.get("STANDIN_VERSION", "0.0.0")
 FAIL_RATIO = float(os.environ.get("FAIL_RATIO", "0"))
 LATENCY_SECONDS = float(os.environ.get("LATENCY_SECONDS", "0"))
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
-COFFEES = [{"name": "Latte", "price": 5}, {"name": "Espresso", "price": 3}, {"name": "Cappuccino", "price": 4}]
+COFFEES = [{"id": 1, "name": "Latte", "price": 5}, {"id": 2, "name": "Espresso", "price": 3},
+           {"id": 3, "name": "Cappuccino", "price": 4}]
 
 lock = threading.Lock()
 served = 0
@@ -74,12 +75,27 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and self.path == "/coffees":
             route = "/coffees"
             status, body = (500, '{"error":"injected failure"}') if should_fail() else (200, json.dumps(COFFEES))
-        elif method == "POST" and self.path == "/orders":
-            route, status, body = "/orders", 201, '{"status":"ordered"}'
+        elif method == "POST" and self.path == "/order":
+            route = "/order"
+            status, body = self.order()
         else:
             route, status, body = "unmatched", 404, '{"error":"not found"}'
         self.reply(status, body)
         observe(method, route, status, time.monotonic() - start)
+
+    # Like the app's POST /order: a known coffeeId is placed, anything else is refused.
+    def order(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            request = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            request = {}
+        coffee = next((c for c in COFFEES if c["id"] == request.get("coffeeId")), None)
+        if coffee is None:
+            return 400, '{"error":"Invalid coffee ID"}'
+        quantity = request.get("quantity")
+        return 201, json.dumps({"coffeeName": coffee["name"], "quantity": quantity,
+                                "total": coffee["price"] * quantity if isinstance(quantity, int) else None})
 
     def do_GET(self):
         if self.path == "/metrics":
