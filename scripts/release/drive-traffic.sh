@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drives GET /coffees and POST /orders through nginx with k6: drive-traffic.sh [--thresholds] TIME.
+# Drives GET /coffees and POST /order through nginx with k6: drive-traffic.sh [--thresholds] TIME.
 # For a canary it runs the analysis window plus 30 seconds without thresholds, since the gate
 # judges the canary; with --thresholds it runs TIME and fails on errors or slow answers.
 set -euo pipefail
