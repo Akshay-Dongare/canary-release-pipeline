@@ -83,7 +83,8 @@ release pull request takes its checks from the push to the release branch, and C
 listen for pull requests into `main`, where it would only record an empty failed run:
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
-  each in a container pinned to the version used locally.
+  each in a container pinned to the version used locally, then ESLint on the app in
+  `node:24.22.1-alpine` (see [`app/README.md`](app/README.md)).
 - **Test**, once Lint passes: the release version rules, the release script, notification,
   GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
   the canary gate unit tests, the test alert script
@@ -105,7 +106,7 @@ into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the t
 base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
 reads), the lint tools in `.github/lint/requirements.txt`, and the app's npm packages in
 `app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
-change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck), the k6
+change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6
 image in `scripts/release/drive-traffic.sh`, or the runner version in `ansible/runners.yml`,
 so those are bumped by hand.
 
