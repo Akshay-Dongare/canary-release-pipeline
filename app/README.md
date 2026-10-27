@@ -28,7 +28,12 @@ npm --prefix app test
 ```
 
 The tests send requests with supertest and assert with chai under Jest, which writes coverage
-to `app/coverage/`.
+to `app/coverage/`. `app.js` listens only when run as `node app.js`, so the tests load it
+without opening port 3000; `test/server.test.js` starts it as a child process to check that it
+answers on 3000 and exits 1 when the port is taken. Those child processes are why coverage
+misses the listen block. CI's Test job runs the suite first, with
+[`test/reporter.js`](test/reporter.js) printing one `ok` or `FAIL` line per test for the job
+summary.
 
 ```bash
 npm --prefix app run lint

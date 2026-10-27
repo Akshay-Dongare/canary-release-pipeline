@@ -6,7 +6,7 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "test": "jest --forceExit",
+    "test": "jest",
     "lint": "eslint ."
   },
   "engines": {

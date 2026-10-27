@@ -33,8 +33,13 @@ app.get('/orders', (req, res) => {
 	res.json(store.listOrders());
 });
 
-app.listen(PORT, () => {
-	console.log(`Server started: http://localhost:${PORT}`);
-});
+// Listen only when run as `node app.js`, so tests can load the app without opening the port.
+if (require.main === module) {
+	// Express 5 hands a failed listen, such as a taken port, to this callback.
+	app.listen(PORT, (error) => {
+		if (error) throw error;
+		console.log(`Server started: http://localhost:${PORT}`);
+	});
+}
 
 module.exports = app;

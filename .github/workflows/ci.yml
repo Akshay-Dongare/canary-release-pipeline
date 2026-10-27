@@ -54,6 +54,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The app's Jest suite, in the Node image its lint uses, one ok or FAIL line per test.
+      - name: App tests
+        run: >-
+          scripts/ci/run-suite.sh "App tests" docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
+          -v "$PWD/app:/app" -w /app node:24.22.1-alpine sh -c "npm ci --no-audit --no-fund --no-update-notifier
+          && npm test --no-update-notifier -- --ci --reporters=summary --reporters=./test/reporter.js"
+
       - name: Release version rules
         run: scripts/ci/run-suite.sh "Release version rules" tests/resolve-release-version.test.sh
 
