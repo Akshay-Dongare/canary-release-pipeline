@@ -43,17 +43,18 @@ else
 fi
 
 # The probe must fail when nothing listens, or a healthy status would prove nothing.
-probe="$(docker image inspect --format '{{json .Config.Healthcheck.Test}}' "$image")"
-if [[ $probe == null || $probe == '""' ]]; then
-  fail_case "the image has a health check" "none defined"
-else
-  # Read the probe's arguments NUL-separated, which macOS's bash 3.2 can do without mapfile.
-  cmd=()
-  while IFS= read -r -d '' arg; do cmd+=("$arg"); done < <(python3 -c '
+# .Config.Healthcheck reads null when the image has none; asking for its Test field errors instead.
+probe="$(docker image inspect --format '{{json .Config.Healthcheck}}' "$image")"
+# Read the probe's arguments NUL-separated, which macOS's bash 3.2 can do without mapfile.
+cmd=()
+while IFS= read -r -d '' arg; do cmd+=("$arg"); done < <(python3 -c '
 import json, sys
-test = json.loads(sys.argv[1])
-args = ["sh", "-c", test[1]] if test[0] == "CMD-SHELL" else test[1:]
+test = (json.loads(sys.argv[1]) or {}).get("Test") or ["NONE"]
+args = ["sh", "-c", test[1]] if test[0] == "CMD-SHELL" else test[1:] if test[0] == "CMD" else []
 sys.stdout.write("".join(a + "\0" for a in args))' "$probe")
+if [[ ${#cmd[@]} -eq 0 ]]; then
+  fail_case "the image has a health check" "none defined: $probe"
+else
   if docker run --rm "$image" "${cmd[@]}" >/dev/null 2>&1; then
     fail_case "the health check fails while the app is down" "it passed with nothing listening"
   else
@@ -81,11 +82,12 @@ else
   fail_case "the container serves GET /coffees" "$coffees"
 fi
 
-metrics="$(docker exec "$name" wget -q -O - http://127.0.0.1:3000/metrics 2>&1)"
-if [[ $metrics == *'http_request_duration_seconds_count{method="GET",route="/coffees",status="200"} 1'* ]]; then
+# By now the health check has probed several times, and none of those probes may be counted.
+counts="$(docker exec "$name" wget -q -O - http://127.0.0.1:3000/metrics 2>&1 | grep '^http_request_duration_seconds_count')"
+if [[ $counts == 'http_request_duration_seconds_count{method="GET",route="/coffees",status="200"} 1' ]]; then
   ok "the container counts that request in /metrics, and none of its health checks"
 else
-  fail_case "the container counts requests in /metrics" "$(grep _count <<<"$metrics" | head -5)"
+  fail_case "the container counts that request in /metrics, and none of its health checks" "$(tr '\n' ' ' <<<"$counts")"
 fi
 
 # Only the runtime packages ship; the test and lint tools and the tests themselves stay out.
