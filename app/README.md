@@ -53,5 +53,9 @@ first setup's eslint-plugin-xss is dropped: its rules call context methods ESLin
   `glob` is deprecated. The two releases' code is identical. Drop the override once
   `babel-plugin-istanbul` accepts 8.
 
+`allowScripts` denies the install scripts of `@parcel/watcher` and `unrs-resolver`, which Jest
+pulls in. npm 11 skips unreviewed install scripts anyway, and the app needs neither; the denial
+keeps CI's `npm ci` quiet. Review a new entry with `npm install-scripts ls` in the CI image.
+
 The page loads axios 1.21.0 from jsDelivr with a sha384 integrity hash, so a changed file is
 refused rather than run.
