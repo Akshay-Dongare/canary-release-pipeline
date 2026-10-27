@@ -8,8 +8,22 @@ data held in memory.
   `orderId` and `total`. An unknown or missing coffee ID answers 400.
 - `GET /orders` lists the orders placed since the process started.
 - `/` serves a page that lists the coffees and orders one per click.
+- `GET /metrics` answers Prometheus's scrapes (see Metrics below).
 
 Nothing persists, so the stable and canary tracks each keep their own orders.
+
+## Metrics
+
+[`metrics.js`](metrics.js) meets the contract in
+[`monitoring/README.md`](../monitoring/README.md): one `http_request_duration_seconds`
+histogram, labelled `method`, `route`, and `status`, with the client's default buckets. `route` is
+the route template, so `GET /coffees?size=large` counts as `/coffees`, and a request no route
+handles, a static file or a 404, counts as `unmatched`. `/metrics` answers before the timer
+starts, so scrapes are not counted. The app never learns its track; Prometheus adds it from
+the scrape target.
+
+The client is `@prometheus-io/client`, the package published as `prom-client` until npm marked
+that name deprecated.
 
 ## Run and test
 

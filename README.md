@@ -48,7 +48,8 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 ## App
 
 [`app/`](app/) holds the coffee app, Node.js and Express on port 3000: `GET /coffees`,
-`POST /order` with `{"coffeeId": 1, "quantity": 2}`, and `GET /orders`. Install, run, and test
+`POST /order` with `{"coffeeId": 1, "quantity": 2}`, `GET /orders`, and `GET /metrics` for
+Prometheus. Install, run, and test
 it from the repository root with Node.js 22.13 or later:
 
 ```bash
