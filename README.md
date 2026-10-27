@@ -45,6 +45,26 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
 - [x] Deployment in a container
 
+## App
+
+[`app/`](app/) holds the coffee app, Node.js and Express on port 3000: `GET /coffees`,
+`POST /order` with `{"coffeeId": 1, "quantity": 2}`, and `GET /orders`. Install, run, and test
+it from the repository root with Node.js 22.13 or later:
+
+```bash
+npm --prefix app ci
+```
+
+```bash
+npm --prefix app start
+```
+
+```bash
+npm --prefix app test
+```
+
+Its [README](app/README.md) covers the routes, the version holds, and where it came from.
+
 ## Infrastructure
 
 Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
@@ -83,7 +103,8 @@ tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/
 Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
 into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the two Dockerfiles'
 base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
-reads), and the lint tools in `.github/lint/requirements.txt`. CI checks each one like any other
+reads), the lint tools in `.github/lint/requirements.txt`, and the app's npm packages in
+`app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
 change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck), the k6
 image in `scripts/release/drive-traffic.sh`, or the runner version in `ansible/runners.yml`,
 so those are bumped by hand.
@@ -161,4 +182,5 @@ the pull request, the merged-branch lookup, and the tag.
 
 ## License
 
-Original work in this repository is under the [MIT License](LICENSE).
+Everything in this repository is under the [MIT License](LICENSE), including the coffee app in
+`app/`.

@@ -61,3 +61,22 @@ updates:
     labels: [ci]
     assignees: [Akshay-Dongare]
     milestone: 3
+
+  - package-ecosystem: npm
+    directory: /app
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      app-packages:
+        patterns: ["*"]
+    ignore:
+      # chai 5 and later load only as ES modules, which the tests' require cannot load.
+      - dependency-name: chai
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: build
+      include: scope
+    labels: [enhancement]
+    assignees: [Akshay-Dongare]
+    milestone: 3
