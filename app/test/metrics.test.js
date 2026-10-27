@@ -42,6 +42,15 @@ describe('GET /metrics', () => {
 		expect(await sample(COUNT, labels)).to.equal(before + 1);
 	});
 
+	it('should label a route by its template, not the URL it was called with', async () => {
+		const labels = { method: 'GET', route: '/coffees', status: '200' };
+		const before = await sample(COUNT, labels);
+		await request(app).get('/coffees?size=large');
+		expect(await sample(COUNT, labels)).to.equal(before + 1);
+		const routes = (await series(COUNT)).map((s) => s.labels.route);
+		expect(routes).to.not.include('/coffees?size=large');
+	});
+
 	it('should count placed and refused orders apart', async () => {
 		const placed = { method: 'POST', route: '/order', status: '201' };
 		const refused = { method: 'POST', route: '/order', status: '400' };
