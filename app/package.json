@@ -36,5 +36,9 @@
     "api"
   ],
   "author": "Akshay Dongare",
-  "license": "MIT"
+  "license": "MIT",
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "unrs-resolver": false
+  }
 }
