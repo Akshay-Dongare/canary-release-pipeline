@@ -85,7 +85,8 @@ listen for pull requests into `main`, where it would only record an empty failed
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally, then ESLint on the app in
   `node:24.22.1-alpine` (see [`app/README.md`](app/README.md)).
-- **Test**, once Lint passes: the release version rules, the release script, notification,
+- **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.1-alpine`, then the
+  release version rules, the release script, notification,
   GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
   the canary gate unit tests, the test alert script
   tests, the suite runner's tests, the monitoring config and rule tests, and the canary routing
@@ -96,7 +97,7 @@ listen for pull requests into `main`, where it would only record an empty failed
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+npm --prefix app ci && npm --prefix app test && tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
 ```
 
 ## Dependency updates
