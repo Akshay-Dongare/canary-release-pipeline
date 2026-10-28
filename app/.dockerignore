@@ -1,0 +1,9 @@
+# The Dockerfile copies named files only; this keeps the local packages, built for the host,
+# out of the build context.
+node_modules
+coverage
+test
+eslint.config.js
+README.md
+Dockerfile
+.dockerignore

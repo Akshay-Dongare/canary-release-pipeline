@@ -32,6 +32,24 @@ updates:
     assignees: [Akshay-Dongare]
     milestone: 3
 
+  # The app's base image, apart from the entry above, which cannot open its pull requests (#111).
+  # ci.yml runs the same node image for the app's lint and tests, bumped by hand to match.
+  - package-ecosystem: docker
+    directory: /app
+    target-branch: dev
+    schedule:
+      interval: weekly
+    ignore:
+      # A new Node major is a deliberate move, not a weekly bump.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: build
+      include: scope
+    labels: [infrastructure]
+    assignees: [Akshay-Dongare]
+    milestone: 3
+
   - package-ecosystem: docker-compose
     directory: /deploy
     target-branch: dev
@@ -59,5 +77,24 @@ updates:
       prefix: ci
       include: scope
     labels: [ci]
+    assignees: [Akshay-Dongare]
+    milestone: 3
+
+  - package-ecosystem: npm
+    directory: /app
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      app-packages:
+        patterns: ["*"]
+    ignore:
+      # chai 5 and later load only as ES modules, which the tests' require cannot load.
+      - dependency-name: chai
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: build
+      include: scope
+    labels: [enhancement]
     assignees: [Akshay-Dongare]
     milestone: 3

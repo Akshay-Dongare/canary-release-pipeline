@@ -1,0 +1,45 @@
+{
+  "name": "coffee-delivery-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Coffee ordering API that the pipeline builds, tests, and deploys",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "jest",
+    "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@prometheus-io/client": "^0.16.1",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "chai": "^4.5.0",
+    "eslint": "^10.13.0",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-security": "^4.2.0",
+    "eslint-plugin-sonarjs": "^4.2.2",
+    "globals": "^17.13.0",
+    "jest": "^30.5.2",
+    "supertest": "^7.3.1"
+  },
+  "overrides": {
+    "test-exclude": "^8.0.0"
+  },
+  "keywords": [
+    "coffee",
+    "orders",
+    "express",
+    "api"
+  ],
+  "author": "Akshay Dongare",
+  "license": "MIT",
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "unrs-resolver": false
+  }
+}

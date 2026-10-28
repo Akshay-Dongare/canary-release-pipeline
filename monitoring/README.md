@@ -19,6 +19,10 @@ the histogram's `_count` series, so the app needs no separate counter.
 The app does not know which track it runs as. Prometheus adds `track="stable"` or
 `track="canary"` from the scrape target.
 
+[`app/metrics.js`](../app/metrics.js) implements the contract for the coffee app. A request no
+route handles is labelled `route="unmatched"`, as the stand-in does, and scrapes of `/metrics`
+are not counted.
+
 ## Scrape config
 
 [`prometheus/prometheus.yml`](prometheus/prometheus.yml) scrapes every 15 seconds. The `app`

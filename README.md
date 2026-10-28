@@ -45,6 +45,27 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 - [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
 - [x] Deployment in a container
 
+## App
+
+[`app/`](app/) holds the coffee app, Node.js and Express on port 3000: `GET /coffees`,
+`POST /order` with `{"coffeeId": 1, "quantity": 2}`, `GET /orders`, and `GET /metrics` for
+Prometheus. Install, run, and test
+it from the repository root with Node.js 22.13 or later:
+
+```bash
+npm --prefix app ci
+```
+
+```bash
+npm --prefix app start
+```
+
+```bash
+npm --prefix app test
+```
+
+Its [README](app/README.md) covers the routes, the version holds, and where it came from.
+
 ## Infrastructure
 
 Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
@@ -63,28 +84,34 @@ release pull request takes its checks from the push to the release branch, and C
 listen for pull requests into `main`, where it would only record an empty failed run:
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
-  each in a container pinned to the version used locally.
-- **Test**, once Lint passes: the release version rules, the release script, notification,
+  each in a container pinned to the version used locally, then ESLint on the app in
+  `node:24.22.1-alpine` (see [`app/README.md`](app/README.md)).
+- **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.1-alpine`, then the
+  release version rules, the release script, notification,
   GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
   the canary gate unit tests, the test alert script
   tests, the suite runner's tests, the monitoring config and rule tests, and the canary routing
   test against stand-in containers. Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so
   any failing test fails the run, and writes its pass and fail counts and output to the job
   summary.
+- **Build**, once Test passes: builds the app's image from [`app/Dockerfile`](app/Dockerfile)
+  and checks it by running it: two stages, a non-root user, a health check that fails while
+  nothing listens and passes once the app runs, and no dev packages or tests inside.
 
 The same checks run locally from the repository root, with Docker running:
 
 ```bash
-tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh
+npm --prefix app ci && npm --prefix app test && tests/resolve-release-version.test.sh && tests/release-scripts.test.sh && tests/notify-discord.test.sh && tests/github-api.test.sh && tests/smoke-test.test.sh && tests/traffic.test.sh && tests/send-test-alert.test.sh && tests/run-suite.test.sh && python3 -m unittest discover -s tests -p 'test_*.py' && scripts/check-monitoring.sh && tests/canary-routing.test.sh && tests/app-image.test.sh
 ```
 
 ## Dependency updates
 
 Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
-into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the two Dockerfiles'
-base images, the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
-reads), and the lint tools in `.github/lint/requirements.txt`. CI checks each one like any other
-change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint and ShellCheck), the k6
+into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the three Dockerfiles'
+base images (the app's Node minus new majors), the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
+reads), the lint tools in `.github/lint/requirements.txt`, and the app's npm packages in
+`app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
+change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6
 image in `scripts/release/drive-traffic.sh`, or the runner version in `ansible/runners.yml`,
 so those are bumped by hand.
 
@@ -111,9 +138,9 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - Conversations must be resolved before merging.
 - Force pushes and branch deletion are blocked.
 - The rules apply to administrators.
-- The CI workflow's `Lint` and `Test` jobs must pass, on a branch that is up to date with its
-  base. CI runs on the VM runners, so a pull request can merge only while a reservation is
-  up. The container build check joins these when the app's image build exists.
+- The CI workflow's `Lint`, `Test`, and `Build` jobs must pass, each reported by GitHub
+  Actions, on a branch that is up to date with its base. CI runs on the VM runners, so a pull
+  request can merge only while a reservation is up.
 
 ## Cutting a release
 
@@ -123,12 +150,13 @@ bumps the minor number. A number is never reused, even when its canary is rolled
 
 Pushing a `release/*` branch starts CI and the [release workflow](.github/workflows/release.yml).
 The workflow reads the version from the branch name, failing unless it is
-`release/MAJOR.MINOR.PATCH`. It deploys the release on staging as the only track and
-smoke-tests `GET /coffees` and `POST /orders` through nginx, then load-tests them with k6 for 30
+`release/MAJOR.MINOR.PATCH`. It builds the app's image from the branch's `app/`, deploys it on
+staging as the only track, and
+smoke-tests `GET /coffees` and `POST /order` through nginx, then load-tests them with k6 for 30
 seconds against error and latency thresholds; a failure stops the release, posts to Discord, and
 puts the results in the job summary. Then it checks that the branch
 contains `main` and opens a `chore(release): X.Y.Z` pull request into `main`, which takes its
-Lint and Test checks from CI on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
+Lint, Test, and Build checks from CI on the push. GitHub Actions can open it only while "Allow GitHub Actions to create and approve
 pull requests" is on in Settings, Actions, General; otherwise the run fails with a link to open
 it by hand.
 
@@ -161,4 +189,5 @@ the pull request, the merged-branch lookup, and the tag.
 
 ## License
 
-Original work in this repository is under the [MIT License](LICENSE).
+Everything in this repository is under the [MIT License](LICENSE), including the coffee app in
+`app/`.

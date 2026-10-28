@@ -40,6 +40,12 @@ jobs:
       - name: Lint Ansible
         run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint ansible-lint ansible/
 
+      # npm ci installs the locked ESLint and plugins; npm needs a writable HOME for its cache.
+      - name: Lint the app
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/app:/app" -w /app node:24.22.1-alpine
+          sh -c "npm ci --no-audit --no-fund --no-update-notifier && npm run lint --no-update-notifier"
+
   # Tests run once lint passes. Each suite writes its results to the job summary.
   test:
     name: Test
@@ -47,6 +53,13 @@ jobs:
     runs-on: [self-hosted, vm]
     steps:
       - uses: actions/checkout@v7
+
+      # The app's Jest suite, in the Node image its lint uses, one ok or FAIL line per test.
+      - name: App tests
+        run: >-
+          scripts/ci/run-suite.sh "App tests" docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
+          -v "$PWD/app:/app" -w /app node:24.22.1-alpine sh -c "npm ci --no-audit --no-fund --no-update-notifier
+          && npm test --no-update-notifier -- --ci --reporters=summary --reporters=./test/reporter.js"
 
       - name: Release version rules
         run: scripts/ci/run-suite.sh "Release version rules" tests/resolve-release-version.test.sh
@@ -80,3 +93,14 @@ jobs:
 
       - name: Canary routing
         run: scripts/ci/run-suite.sh "Canary routing" tests/canary-routing.test.sh
+
+  # The app's image builds once the tests pass, and is checked by running it.
+  build:
+    name: Build
+    needs: test
+    runs-on: [self-hosted, vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: App image
+        run: scripts/ci/run-suite.sh "App image" tests/app-image.test.sh
