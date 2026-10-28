@@ -17,8 +17,6 @@ app.get('/health', (req, res) => {
 	res.json({ status: 'ok' });
 });
 app.use(observeRequests);
-// Release 0.1.1 only: every counted request waits 100ms, so the canary gate rolls it back on p95.
-app.use((req, res, next) => setTimeout(next, 100));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
