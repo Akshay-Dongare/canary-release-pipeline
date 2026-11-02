@@ -26,8 +26,10 @@ that starts, promotes, and rolls back a canary.
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
 
-The source is [`docs/pipeline.drawio`](docs/pipeline.drawio). After editing it in draw.io,
-re-export the PNG with the diagram embedded:
+It shows the pipeline as built. The [proposal](docs/proposal.md) keeps its original design in
+[`docs/proposal-pipeline.png`](docs/proposal-pipeline.png). The source is
+[`docs/pipeline.drawio`](docs/pipeline.drawio). After editing it in draw.io, re-export the PNG
+with the diagram embedded:
 
 ```bash
 drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs/pipeline.png docs/pipeline.drawio
@@ -108,7 +110,8 @@ npm --prefix app ci && npm --prefix app test && tests/resolve-release-version.te
 
 Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
 into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the three Dockerfiles'
-base images (the app's Node minus new majors), the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
+base images (the app's Node minus new majors, and Python minus new minors, which wait for the lint
+tools to support them), the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
 reads), the lint tools in `scripts/ci/lint/requirements.txt`, and the app's npm packages in
 `app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
 change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6
