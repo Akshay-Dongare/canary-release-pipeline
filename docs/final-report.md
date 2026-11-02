@@ -1,0 +1,240 @@
+# Final Report: Coffee App DevOps Pipeline
+
+A DevOps project, Fall 2026
+
+Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
+
+Team: Akshay Dongare, the team's one member. Area of depth: Robust Runtime
+Monitoring.
+
+## Overview
+
+This project is a CI/CD pipeline for a coffee ordering app, a small Express API on
+port 3000 with `GET /coffees`, `POST /order`, and `GET /orders`. Every change goes through
+lint, tests, and an image build. Every release goes through a staging deploy with smoke and
+load tests, then reaches production as a canary beside the stable track, or as the only track
+when production is empty. Prometheus metrics, not a person, decide whether the canary is
+promoted to all traffic or rolled back. Grafana shows both tracks side by side, and
+Alertmanager and the release jobs post to Discord.
+
+The pipeline met the proposal's success criterion with the real app, with one difference: a
+release slowed by 100 ms passed staging, the canary gate rolled it back with no manual step,
+the dashboard showed the slow canary, and its fix was promoted. The rollback's notice was the
+canary job's Discord post rather than an alert, since its p95 stayed under the alert threshold
+([Results](#results)).
+
+## The pipeline
+
+![The pipeline as built: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
+
+The figure is drawn in draw.io; its source is [`pipeline.drawio`](pipeline.drawio). The
+proposal's original design is kept in [`proposal-pipeline.png`](proposal-pipeline.png).
+
+### CI
+
+The [CI workflow](../.github/workflows/ci.yml) runs on every pull request into `dev` and
+`release/*` and on every push to them, in three jobs that each wait for the one before:
+
+- **Lint** runs actionlint on the workflows, ShellCheck on every tracked shell script, yamllint,
+  and ansible-lint, each in a container pinned to the version used locally, then ESLint 10 on
+  the app with security, unsanitized-DOM, and SonarJS rules.
+- **Test** runs the app's Jest tests, then every pipeline suite: the release version rules, the
+  release scripts, the Discord notifier, the GitHub API calls, the smoke test, a real k6 run,
+  the canary gate's unit tests, the test alert script, the suite runner, the monitoring rules
+  through promtool, and the canary routing test, which runs real nginx in front of stable and
+  canary containers of the stand-in app and checks no request is dropped while the weights
+  change. Each suite writes its result and output to the job summary, with pass and fail
+  counts for every suite that prints them, which is all but the canary gate's unit tests and
+  the monitoring check.
+- **Build** builds the app's image and checks it: a two-stage Dockerfile, then, by running the
+  image, a non-root user, a health check that fails while nothing listens and passes once the
+  app runs, and no dev packages or tests inside.
+
+Branch protection on `main`, `dev`, and `release/*` requires a pull request with all three
+jobs passing on a branch that is up to date with its base, applies to administrators, and
+blocks force pushes and deletion. Feature work follows issues: each issue gets a
+`<type>/<issue>-<slug>` branch cut from `dev` and a pull request that merges with a merge
+commit.
+
+### Release and staging
+
+Pushing `release/X.Y.Z` starts CI and the [release workflow](../.github/workflows/release.yml),
+which reads the version from the branch name and fails on anything that is not
+`MAJOR.MINOR.PATCH`. On the staging VM's runner it:
+
+1. builds the app's image from the branch as `coffee-app:X.Y.Z`;
+2. syncs nginx and the monitoring stack with Ansible;
+3. deploys the image as the only track;
+4. smoke-tests `GET /coffees` and `POST /order` through nginx;
+5. load-tests both routes with k6 for 30 seconds against thresholds of under 1% failed
+   requests, a p95 under 500 ms, and over 99% of checks passing.
+
+A failure stops the release, posts to Discord, and leaves the results in the job summary. A
+pass checks that the branch contains `main`, then opens a `chore(release): X.Y.Z` pull request
+into `main`, which takes its required checks from CI on the push.
+
+### Production canary
+
+Merging that pull request starts the [canary workflow](../.github/workflows/canary.yml) on the
+production VM's runner. It finds the release branch the merge brought in, builds the image
+from the merge commit, and starts it as the canary beside the stable track. nginx's upstream
+weights send it 10% of requests, and nginx runs one worker so the weighting holds exactly
+across all requests. To change weights, the canary playbook reloads nginx and waits for the
+old workers to exit, so no in-flight request is dropped. k6 then drives traffic for the
+five-minute analysis window plus 30 seconds.
+
+The [canary gate](../scripts/canary_gate.py) judges the window. For each track it reads the
+request count, the 5xx count, and the latency histogram from Prometheus's raw counters over the
+whole window, and rolls the canary back if any of these hold:
+
+- fewer than 100 canary requests, a canary metric that cannot be computed, or no complete
+  baseline from stable, so the gate cannot judge;
+- a canary 5xx ratio above 5%, or more than 1 point above stable's;
+- a canary p95 above 500 ms, or above stable's p95 plus 20% plus 25 ms.
+
+A canary within every bound is promoted: nginx sends it all traffic, stable is recreated on the
+canary's image, traffic returns to stable, and the canary is removed, so the switch drops no
+requests. A rollback sends all traffic back to stable and removes the canary. If an earlier
+step fails, the gate never decides and the canary is rolled back, so a release never promotes
+without a decision. The outcome and the gate's reasons go to the job summary and to Discord,
+and only a release that reached production is tagged `vX.Y.Z`. The first release on an empty
+VM has nothing to compare against, so it deploys as the only track.
+
+### Runtime monitoring, the area of depth
+
+Each VM runs Prometheus, Grafana, and Alertmanager in containers beside the app, deployed by
+Ansible from configuration in [`monitoring/`](../monitoring/):
+
+- **Instrumentation.** The app serves `/metrics`: a request-duration histogram,
+  `http_request_duration_seconds`, labelled by method, route template, and status. Unmatched
+  paths share one route label, so a scan of random URLs cannot create unbounded series, and
+  `/metrics` and `/health` are answered before the timer starts, so scrapes and health checks
+  are never counted.
+- **Prometheus** scrapes `app-stable:3000` and `app-canary:3000` and adds the `track` label from
+  the scrape target, so the app never needs to know which track it is. Recording rules compute
+  each track's request rate, error rate, error ratio, and p95 latency over one minute.
+- **Grafana** is provisioned as code with one dashboard, stable against canary: requests per
+  second, 5xx error ratio, p95 latency, whether each app target is up, and firing alerts.
+- **Alerts.** Prometheus evaluates three alert rules: an error ratio above 5% for 2 minutes, a
+  p95 above 500 ms for 5 minutes, and the stable target down for a minute. Alertmanager posts
+  the alerts they fire to Discord, and the stack workflow can send a test alert that proves the
+  route end to end.
+
+The gate and the alerts cover different failures. The alerts use fixed limits that mean an
+outage, while the gate compares the canary with stable, so it catches a regression of tens of
+milliseconds that no alert would fire on.
+
+### Infrastructure
+
+The two VMs are short-lived reservations on a shared VM host, reimaged between reservations, whose firewall admits
+only ports 22 and 3389. Each runs a self-hosted GitHub Actions runner that connects out to
+GitHub, labelled `staging` or `production`, so no inbound port is opened for deploys. From the
+control node, [`provision.yml`](../ansible/provision.yml) installs Docker with Compose and
+buildx, creates the deploy user, and restricts nginx's published port 80 to the control node's
+address in Docker's `DOCKER-USER` chain, and [`runners.yml`](../ansible/runners.yml) registers
+the runners. The Discord webhook URL and the Grafana admin password are repository secrets,
+read only through the `secrets` context.
+
+Dependabot opens weekly pull requests for the GitHub Actions, the Dockerfiles' base images, the
+compose stack images, the lint tools, and the app's packages, and CI checks each like any other
+change. The containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6 image, and the
+runner version are bumped by hand.
+
+## Results
+
+Before the coffee app arrived, a stand-in app with switches for errors and latency rehearsed
+every path. Release 0.0.4 carried a deliberate fault, and k6 stopped it on staging at 10%
+errors ([run][run-0.0.4]). Release 0.0.6, slowed by 100 ms, passed staging, and the canary rolled
+it back on p95 alone ([run][run-0.0.6]).
+
+With the real app:
+
+- **0.1.0** passed staging: 186,000 k6 requests, none failed, p95 1.01 ms
+  ([run][run-0.1.0-staging]). Production was empty on that reservation, so it deployed as the
+  only track and was tagged
+  ([run][run-0.1.0-prod]).
+- **0.1.1** added a 100 ms delay to every route. It passed staging, since its p95 of 102 ms
+  was under the 500 ms threshold, with none of 1,192 requests failing ([run][run-0.1.1-staging]).
+  On production the gate read stable at 103,473 requests with a p95 of 5 ms and the canary at
+  11,495 requests with a p95 of 239 ms, no errors on either, and rolled it back: 239 ms was
+  above the 31 ms allowed. It was never tagged ([run][run-0.1.1-canary]). The dashboard's p95
+  panel showed the canary at 240 ms beside stable's 5 ms until the rollback, and Discord
+  received the canary job's rollback post. No alert fired, since 239 ms is below the 500 ms
+  alert threshold: this regression is the kind only the gate is meant to catch.
+- **0.1.2** reverted the delay. It passed staging with 183,930 requests, none failed
+  ([run][run-0.1.2-staging]), and the gate promoted it with both tracks at a p95 of 5 ms. It was
+  tagged `v0.1.2` ([run][run-0.1.2-canary]).
+
+## What changed from the proposal
+
+- **Runners:** CI runs on the self-hosted VM runners, since GitHub-hosted runners are disabled
+  for this repository ([#42]).
+- **No registry:** each VM builds the image from the release commit, since the organization's
+  managed GitHub accounts cannot publish packages to their user namespace, which owns this repository
+  ([#24]).
+- **Secrets:** only the Discord webhook URL and the Grafana admin password, since there is no
+  registry token and `gh` fetches each runner registration token when it registers ([#22]).
+- **Versions:** `release/X.Y.Z` and `vX.Y.Z` instead of `x.y`, for full semantic versions.
+- **Release branches merge `main`:** each release reaches `main` as a merge commit `dev` never
+  gets, so the release workflow stops a release branch that has not merged it ([#84], [#90]).
+- **First release:** a VM with no stable track gets the release as its only track, ungated,
+  since there is nothing to compare a canary with ([#86]).
+- **Track label:** set by Prometheus's scrape target rather than the app, so one image runs on
+  either track ([#45]).
+- **Gate input:** raw counters over the window instead of the recording rules, since averaging
+  one-minute ratios is undefined after any quiet minute ([#57]).
+- **Firewall:** nginx's published port is restricted in `DOCKER-USER` instead of nftables
+  `INPUT`, which Docker's published ports bypass ([#65]).
+- **Notifications:** Discord. Alertmanager posts its alerts there, and the canary job posts each
+  outcome itself, because a rollback like 0.1.1's fires no alert ([#75]).
+- **CI triggers:** also on pushes to `dev` and on pull requests into and pushes to `release/*`.
+  The `release/*` push gives each release pull request its checks, since a pull request opened
+  by the workflow's token starts no workflow ([#81], [#105]).
+
+## What the build taught
+
+Most of the work beyond the plan came from failures the tests or rehearsals found:
+
+- Removing a track right after an nginx reload dropped requests still held by old workers, until
+  removal waited for them to exit ([#55]).
+- One quiet minute in the window made the gate's ratio undefined, so it could never decide,
+  until it judged the whole window from raw counters weighted by requests ([#57]).
+- Docker's published ports skip nftables' `INPUT` chain, so the first firewall rule restricted
+  nothing ([#65]).
+- Grafana reads its provisioning only at start, so changed dashboards never loaded until the
+  playbook restarted it on any change ([#63]), and it crash-looped until its container could
+  read the dashboards directory ([#70]).
+- k6 raced the containers it tested, and release pull requests recorded empty failed runs,
+  until each was fixed at its cause ([#102], [#105]).
+- GitHub refused every pull request Dependabot built for the lint image while it lived under
+  `.github/`, and the 400 named no cause. Moving the image out of it was the experiment: the
+  next run opened its pull request ([#111], [#125]). That pull request moved Python to 3.15,
+  which ansible-lint cannot run on yet, so Python now waits at its minor version ([#130]).
+
+[#22]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/22
+[#24]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/24
+[#42]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/42
+[#45]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/45
+[#55]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/55
+[#57]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/57
+[#63]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/63
+[#65]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/65
+[#70]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/70
+[#75]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/75
+[#81]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/81
+[#84]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/84
+[#86]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/86
+[#90]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/90
+[#102]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/102
+[#105]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/105
+[#111]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/111
+[#125]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/125
+[#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
+[run-0.0.4]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40218306442.md
+[run-0.0.6]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40221775518.md
+[run-0.1.0-prod]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622220349.md
+[run-0.1.0-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40618435326.md
+[run-0.1.1-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
+[run-0.1.1-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622619721.md
+[run-0.1.2-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
+[run-0.1.2-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40624571277.md
