@@ -161,6 +161,10 @@ Each change has a reason, and the final report explains it.
   Docker's published ports bypass the nftables `INPUT` chain ([#65]).
 - **Notifications:** the webhook is Discord. Besides Alertmanager's alerts, the release
   workflows post each canary outcome and each failed staging run there ([#75]).
+- **CI triggers:** CI also runs on pushes to `dev` and on pull requests into and pushes to
+  `release/*`, not only on pull requests into `dev`. The `release/*` push gives each release
+  pull request its checks, because a pull request opened by the workflow's token starts no
+  workflow ([#81], [#105]).
 
 [#1]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/1
 [#2]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/2
