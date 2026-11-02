@@ -24,6 +24,11 @@ updates:
     target-branch: dev
     schedule:
       interval: weekly
+    ignore:
+      # A new Python minor waits for the lint tools: ansible-lint fails on 3.15 under ansible-core
+      # 2.21, which supports up to 3.14 (#130). Patch releases still come through.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor"]
     groups:
       base-images:
         patterns: ["*"]
