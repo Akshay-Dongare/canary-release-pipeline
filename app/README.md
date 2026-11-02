@@ -56,12 +56,12 @@ npm --prefix app run lint
 
 ESLint 10 reads [`eslint.config.js`](eslint.config.js): ESLint's recommended rules plus the
 recommended configs of eslint-plugin-security, eslint-plugin-no-unsanitized, and
-eslint-plugin-sonarjs. CI's Lint job runs the same command in `node:24.22.1-alpine`. The
+eslint-plugin-sonarjs. CI's Lint job runs the same command in `node:24.22.2-alpine`. The
 first setup's eslint-plugin-xss is dropped: its rules call context methods ESLint 10 removed.
 
 ## Image
 
-[`Dockerfile`](Dockerfile) builds in two stages on `node:24.22.1-alpine`: the first runs
+[`Dockerfile`](Dockerfile) builds in two stages on `node:24.22.2-alpine`: the first runs
 `npm ci --omit=dev` from the lockfile, and the second copies those packages and the app's
 source and runs `node app.js` as the image's `node` user (uid 1000). Its health check probes
 `GET /health` with BusyBox `wget` every 5 seconds; that route, like `/metrics`, answers before

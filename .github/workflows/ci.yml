@@ -43,7 +43,7 @@ jobs:
       # npm ci installs the locked ESLint and plugins; npm needs a writable HOME for its cache.
       - name: Lint the app
         run: >-
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/app:/app" -w /app node:24.22.1-alpine
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/app:/app" -w /app node:24.22.2-alpine
           sh -c "npm ci --no-audit --no-fund --no-update-notifier && npm run lint --no-update-notifier"
 
   # Tests run once lint passes. Each suite writes its results to the job summary.
@@ -58,7 +58,7 @@ jobs:
       - name: App tests
         run: >-
           scripts/ci/run-suite.sh "App tests" docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
-          -v "$PWD/app:/app" -w /app node:24.22.1-alpine sh -c "npm ci --no-audit --no-fund --no-update-notifier
+          -v "$PWD/app:/app" -w /app node:24.22.2-alpine sh -c "npm ci --no-audit --no-fund --no-update-notifier
           && npm test --no-update-notifier -- --ci --reporters=summary --reporters=./test/reporter.js"
 
       - name: Release version rules
