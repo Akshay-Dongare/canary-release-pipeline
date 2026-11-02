@@ -32,7 +32,7 @@ jobs:
         run: git ls-files -z '*.sh' | xargs -0 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0
 
       - name: Build the Python linters
-        run: docker build -q -t pipeline-lint .github/lint
+        run: docker build -q -t pipeline-lint scripts/ci/lint
 
       - name: Lint YAML
         run: docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo pipeline-lint yamllint --strict .
