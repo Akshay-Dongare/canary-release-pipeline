@@ -1,4 +1,4 @@
-FROM python:3.13.17-alpine
+FROM python:3.13.18-alpine
 ARG STANDIN_VERSION=0.0.0
 ARG LATENCY_SECONDS=0
 # A faulty release is an image that fails this share of GET /coffees.
