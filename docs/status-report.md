@@ -1,0 +1,296 @@
+# Status Report: Coffee App DevOps Pipeline
+
+A DevOps project, Fall 2026
+
+Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
+
+Team: Akshay Dongare, the team's one member. Status on November 1, 2026.
+
+## Summary
+
+Every part of the pipeline in the [proposal](proposal.md) is built and runs end to end with
+the coffee app. A pull request into `dev` is linted, tested, and has its container
+image built and checked. Pushing a `release/X.Y.Z` branch deploys it to the staging VM, then
+smoke-tests and load-tests it. Merging its pull request into `main` starts a canary on the
+production VM, and the canary gate promotes it or rolls it back from Prometheus metrics.
+
+The proposal's success criterion is met, with one difference. Release 0.1.1, slowed by 100 ms
+on purpose, passed staging, and the canary gate rolled it back with no manual step: its p95
+latency was 239 ms against the 31 ms allowed from stable's 5 ms, with no errors on either track
+([run][run-0.1.1]). The dashboard's p95 panel shows the canary at 240 ms beside stable's 5 ms
+until the rollback. The notice is the canary job's Discord post rather than an Alertmanager
+alert, since 239 ms is below the 500 ms alert threshold. Its revert, 0.1.2, was promoted and
+tagged `v0.1.2` ([run][run-0.1.2]).
+
+What remains is the demo video and the final report.
+
+## Finished
+
+### CI
+
+- **Lint:** actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
+  each in a pinned container, then ESLint 10 on the app ([#53], [#54], [#77], [#78], [#16],
+  [#112]).
+- **Test:** the app's Jest tests and every pipeline suite, each writing its result and output
+  to the job summary, with pass and fail counts for every suite that prints them, which is all
+  but the canary gate's unit tests and the monitoring check ([#17], [#113], [#99]). A start-up
+  race in the k6 suite was fixed at its cause ([#102], [#103]).
+- **Build:** a two-stage app image that runs as a non-root user with a health check, built and
+  checked once the tests pass ([#18], [#117]).
+- **Required checks:** `main`, `dev`, and `release/*` require a pull request with Lint, Test,
+  and Build passing on an up-to-date branch, and block force pushes and deletion ([#6], [#12],
+  [#38], [#72], [#19], [#120]).
+- **Runners:** every workflow in `.github/workflows` runs on self-hosted runners on the two VMs, which Ansible registers. Only GitHub's own Dependabot jobs run on GitHub-hosted runners
+  ([#42], [#52], [#21], [#51]).
+
+### Release and staging
+
+- **Trigger:** a push to `release/X.Y.Z` starts CI and the release workflow, which reads the
+  version from the branch name ([#23], [#41], [#81], [#82]).
+- **Staging:** the staging VM builds the release's image, deploys it as the only track,
+  smoke-tests `GET /coffees` and `POST /order`, and load-tests both with k6 against error and
+  latency thresholds. A failure stops the release and posts to Discord ([#25], [#100], [#32],
+  [#101]).
+- **Into `main`:** a release that passes, and contains `main`, opens its own pull request into
+  `main` ([#83], [#84], [#88], [#89], [#105], [#106]).
+- **The app:** releases build the app from `app/`, and the smoke and k6 tests use its real
+  routes ([#118], [#119]).
+
+### Production canary
+
+- **Routing:** nginx sends 10% of traffic to the canary beside the stable track, and the canary
+  playbook waits for nginx's old workers to exit before removing a track, so no in-flight
+  request is dropped ([#26], [#49], [#55], [#56]).
+- **Workflow:** merging a release into `main` starts the canary on production and drives k6
+  traffic through both tracks for the analysis window. A release that reaches production is
+  tagged `vX.Y.Z`, and a rolled-back one never is ([#61], [#62], [#85], [#86]).
+- **Gate:** a tested script compares the canary's 5xx ratio and p95 latency with stable's over
+  the window, from Prometheus's raw counters ([#47], [#48], [#57], [#58], [#31]).
+- **Notifications:** each outcome is posted to Discord with the gate's report, and a rollback's
+  annotation names the decision and points to the job summary, which lists the reasons ([#75],
+  [#76], [#68], [#69]).
+
+### Runtime monitoring, the area of depth
+
+- **Instrumentation:** the app exposes `/metrics`, a request-duration histogram labelled by
+  method, route, and status. Prometheus adds the track from the scrape target ([#27], [#116]).
+- **Prometheus:** it scrapes both tracks, and recording rules compute error rate and p95
+  latency per track ([#43], [#45]).
+- **Stack:** Ansible deploys Prometheus, Grafana, and Alertmanager on both VMs ([#28], [#59],
+  [#63], [#64], [#67], [#70], [#71]).
+- **Dashboard:** Grafana shows stable and canary side by side from a dashboard provisioned as
+  code ([#29], [#60]).
+- **Alerting:** Prometheus alert rules on error rate, p95 latency, and the stable scrape target
+  route through Alertmanager to Discord, and a test alert proves the route ([#30], [#44], [#46],
+  [#73], [#74]).
+
+### Infrastructure and repository
+
+- **Provisioning:** one Ansible playbook configures both VMs: Docker with Compose and buildx, a
+  deploy user, and nginx's published port restricted to the control node's address in Docker's
+  `DOCKER-USER` chain. The control node's SSH sessions send keepalives, so they last a whole
+  reservation ([#20], [#50], [#65], [#66], [#92], [#93], [#97], [#98]).
+- **Secrets:** the Discord webhook URL and the Grafana admin password are repository secrets,
+  read only through the `secrets` context ([#22]).
+- **The app:** added in `app/` with every dependency current except chai, held on 4
+  because chai 5 and later load only as ES modules, and `npm ci` runs without warnings ([#15],
+  [#110], [#114], [#115]).
+- **Dependencies:** Dependabot opens weekly pull requests for the GitHub Actions, the base
+  images, the stack images, the lint tools, and the app's packages, and CI checks each like any
+  other change ([#94], [#95], [#96], [#124], [#127]). The containers `ci.yml` runs are bumped by
+  hand to match ([#132], [#133]).
+- **Dependabot fixes:** GitHub refused the base-image entry's pull requests while the lint
+  image lived under `.github/`. Moving it to `scripts/ci/lint/` let the next run open its pull
+  request, which confirmed the cause ([#111], [#125]). That pull request moved Python to 3.15,
+  which ansible-lint cannot run on yet, so the entry now holds Python at its minor version
+  ([#130], [#131]).
+- **Repository:** the license, README, `.gitignore`, issue and pull request templates, and the
+  proposal with its figure ([#1], [#2], [#3], [#4], [#5], [#7], [#8], [#9], [#10], [#11],
+  [#13], [#14], [#36], [#37], [#39], [#40]).
+
+### Releases
+
+- **Rehearsals with a stand-in app,** before the coffee app arrived: 0.0.1 deployed to an empty
+  production and was tagged. 0.0.2 showed the guard that a release branch contains `main`.
+  0.0.3 and 0.0.5 passed staging and the canary. 0.0.4 carried a deliberate fault, and k6
+  stopped it on staging at 10% errors before any pull request. 0.0.6, slowed by 100 ms, passed
+  staging, and the canary rolled it back on p95, untagged. 0.0.7 reverted it ([#87], [#90],
+  [#91], [#104], [#107], [#108], [#109]). Canary drills with a stand-in that could fail or slow
+  down on demand rolled back on error ratio alone ([#61], [#62]) and on p95 alone ([#79],
+  [#80]), and promoted healthy releases.
+- **The coffee app:** 0.1.0 passed staging and deployed to production. 0.1.1 and 0.1.2 are the
+  faulty release and its fix above ([#121], [#122], [#123]).
+
+## In progress
+
+- **The final report** ([#34]) is drafted, and the pipeline figure now shows the pipeline as
+  built ([#126]).
+
+## Remaining
+
+- **The demo video** ([#35]): a pull request through CI, a release through staging, and a
+  canary to production, then a faulty canary rolled back on metrics, with the dashboard and
+  the alert.
+- **The final report** ([#34]), finished after the demo and due November 30.
+
+## Changes from the proposal
+
+Each change has a reason, and the final report explains it.
+
+- **Runners:** CI runs on the self-hosted VM runners, because GitHub-hosted runners are
+  disabled for this repository ([#42]), a case the proposal's risks section planned for.
+- **No registry:** the organization's managed GitHub accounts cannot publish packages to their user
+  namespace, which owns this repository ([#24]), so each VM builds the image from the release
+  commit.
+- **Secrets:** only the Discord webhook URL and the Grafana admin password are secrets. There
+  is no registry token, and the control node's `gh` fetches each runner registration token when
+  it registers the runner ([#22]).
+- **Versions:** release branches are `release/X.Y.Z` and tags `vX.Y.Z`, full semantic versions
+  rather than `x.y`.
+- **Release branches merge `main`:** each release reaches `main` as a merge commit that `dev`
+  never gets, so a release branch must merge `main` in, and the release workflow stops one that
+  has not ([#84], [#90]).
+- **First release:** a VM with no stable track gets the release as its only track, with no
+  gate, since there is nothing to compare a canary with ([#86]).
+- **Track label:** the track comes from Prometheus's scrape target rather than the app, so the
+  same image runs on either track ([#45]).
+- **Gate input:** the gate reads raw counters over the window rather than the recording rules,
+  because averaging one-minute ratios leaves the result undefined after any quiet minute
+  ([#57]).
+- **Firewall:** nginx's published port is restricted in Docker's `DOCKER-USER` chain, because
+  Docker's published ports bypass the nftables `INPUT` chain ([#65]).
+- **Notifications:** the webhook is Discord. Besides Alertmanager's alerts, the release
+  workflows post each canary outcome and each failed staging run there ([#75]).
+
+[#1]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/1
+[#2]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/2
+[#3]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/3
+[#4]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/4
+[#5]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/5
+[#6]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/6
+[#7]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/7
+[#8]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/8
+[#9]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/9
+[#10]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/10
+[#11]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/11
+[#12]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/12
+[#13]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/13
+[#14]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/14
+[#15]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/15
+[#16]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/16
+[#17]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/17
+[#18]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/18
+[#19]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/19
+[#20]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/20
+[#21]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/21
+[#22]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/22
+[#23]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/23
+[#24]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/24
+[#25]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/25
+[#26]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/26
+[#27]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/27
+[#28]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/28
+[#29]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/29
+[#30]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/30
+[#31]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/31
+[#32]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/32
+[#34]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/34
+[#35]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/35
+[#36]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/36
+[#37]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/37
+[#38]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/38
+[#39]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/39
+[#40]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/40
+[#41]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/41
+[#42]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/42
+[#43]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/43
+[#44]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/44
+[#45]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/45
+[#46]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/46
+[#47]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/47
+[#48]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/48
+[#49]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/49
+[#50]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/50
+[#51]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/51
+[#52]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/52
+[#53]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/53
+[#54]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/54
+[#55]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/55
+[#56]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/56
+[#57]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/57
+[#58]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/58
+[#59]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/59
+[#60]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/60
+[#61]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/61
+[#62]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/62
+[#63]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/63
+[#64]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/64
+[#65]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/65
+[#66]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/66
+[#67]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/67
+[#68]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/68
+[#69]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/69
+[#70]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/70
+[#71]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/71
+[#72]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/72
+[#73]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/73
+[#74]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/74
+[#75]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/75
+[#76]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/76
+[#77]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/77
+[#78]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/78
+[#79]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/79
+[#80]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/80
+[#81]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/81
+[#82]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/82
+[#83]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/83
+[#84]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/84
+[#85]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/85
+[#86]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/86
+[#87]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/87
+[#88]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/88
+[#89]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/89
+[#90]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/90
+[#91]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/91
+[#92]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/92
+[#93]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/93
+[#94]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/94
+[#95]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/95
+[#96]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/96
+[#97]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/97
+[#98]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/98
+[#99]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/99
+[#100]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/100
+[#101]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/101
+[#102]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/102
+[#103]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/103
+[#104]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/104
+[#105]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/105
+[#106]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/106
+[#107]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/107
+[#108]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/108
+[#109]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/109
+[#110]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/110
+[#111]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/111
+[#112]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/112
+[#113]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/113
+[#114]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/114
+[#115]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/115
+[#116]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/116
+[#117]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/117
+[#118]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/118
+[#119]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/119
+[#120]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/120
+[#121]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/121
+[#122]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/122
+[#123]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/123
+[#124]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/124
+[#125]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/125
+[#126]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/126
+[#127]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/127
+[#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
+[#131]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/131
+[#132]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/132
+[#133]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/133
+[run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
+[run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
