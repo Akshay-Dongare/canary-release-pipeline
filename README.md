@@ -26,8 +26,10 @@ that starts, promotes, and rolls back a canary.
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
 
-The source is [`docs/pipeline.drawio`](docs/pipeline.drawio). After editing it in draw.io,
-re-export the PNG with the diagram embedded:
+It shows the pipeline as built. The [proposal](docs/proposal.md) keeps its original design in
+[`docs/proposal-pipeline.png`](docs/proposal-pipeline.png). The source is
+[`docs/pipeline.drawio`](docs/pipeline.drawio). After editing it in draw.io, re-export the PNG
+with the diagram embedded:
 
 ```bash
 drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs/pipeline.png docs/pipeline.drawio
