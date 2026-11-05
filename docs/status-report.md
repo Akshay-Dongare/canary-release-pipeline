@@ -29,8 +29,8 @@ What remains is the demo video and the final report.
 ![The pipeline as built: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
 
 This is the [proposal's figure][proposal-figure], updated to match what was built. Every box in
-it is finished, and Changes from the proposal lists each difference. The first four sections
-under Finished follow its four columns, left to right.
+it is finished, and Changes from the proposal covers where the design changed. The first four
+sections under Finished follow its four columns, left to right.
 
 ## Finished
 
