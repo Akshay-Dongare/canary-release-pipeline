@@ -194,6 +194,14 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
   Actions, on a branch that is up to date with its base. CI runs on the VM runners, so a pull
   request can merge only while a reservation is up.
 
+The rules' settings page takes admin access. Anyone who can read the repository can see the
+required checks through the branch API, with `main` or a release branch such as `release/0.1.2`
+in place of `dev`:
+
+```bash
+gh api repos/Akshay-Dongare/canary-release-pipeline/branches/dev --jq .protection
+```
+
 ## Cutting a release
 
 Releases follow Semantic Versioning from `0.1.0`. The API is a demo app's, so the project
