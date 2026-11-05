@@ -8,7 +8,7 @@ Team: Akshay Dongare, the team's one member. Status on November 1, 2026.
 
 ## Summary
 
-Every part of the pipeline in the [proposal](proposal.md) is built and runs end to end with
+Every part of the pipeline in the [proposal] is built and runs end to end with
 the coffee app. A pull request into `dev` is linted, tested, and has its container
 image built and checked. Pushing a `release/X.Y.Z` branch deploys it to the staging VM, then
 smoke-tests and load-tests it. Merging its pull request into `main` starts a canary on the
@@ -23,6 +23,14 @@ alert, since 239 ms is below the 500 ms alert threshold. Its revert, 0.1.2, was 
 tagged `v0.1.2` ([run][run-0.1.2]).
 
 What remains is the demo video and the final report.
+
+## The pipeline
+
+![The pipeline as built: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
+
+This is the [proposal's figure][proposal-figure], updated to match what was built. Every box in
+it is finished, and Changes from the proposal lists each difference. The first four sections
+under Finished follow its four columns, left to right.
 
 ## Finished
 
@@ -298,3 +306,5 @@ Each change has a reason, and the final report explains it.
 [#133]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/133
 [run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
+[proposal]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal.md
+[proposal-figure]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal-pipeline.png
