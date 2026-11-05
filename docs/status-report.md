@@ -34,7 +34,13 @@ under Finished follow its four columns, left to right.
 
 ## Finished
 
+Akshay Dongare, the team's one member, did all of this. The evidence is the
+[commit history][commits], the issues and pull requests linked from each item, and the code
+linked from each section.
+
 ### CI
+
+Code: [`ci.yml`][ci.yml], [`run-suite.sh`][suite-runner], and the suites in [`tests/`][tests].
 
 - **Lint:** actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a pinned container, then ESLint 10 on the app ([#53], [#54], [#77], [#78], [#16],
@@ -53,6 +59,8 @@ under Finished follow its four columns, left to right.
 
 ### Release and staging
 
+Code: [`release.yml`][release.yml] and [`scripts/release/`][release-scripts].
+
 - **Trigger:** a push to `release/X.Y.Z` starts CI and the release workflow, which reads the
   version from the branch name ([#23], [#41], [#81], [#82]).
 - **Staging:** the staging VM builds the release's image, deploys it as the only track,
@@ -65,6 +73,9 @@ under Finished follow its four columns, left to right.
   routes ([#118], [#119]).
 
 ### Production canary
+
+Code: [`canary.yml`][canary.yml], the [canary playbook][ansible-canary],
+[`canary_gate.py`][canary_gate.py], and [`deploy/`][deploy].
 
 - **Routing:** nginx sends 10% of traffic to the canary beside the stable track, and the canary
   playbook waits for nginx's old workers to exit before removing a track, so no in-flight
@@ -80,6 +91,9 @@ under Finished follow its four columns, left to right.
 
 ### Runtime monitoring, the area of depth
 
+Code: [`monitoring/`][monitoring], the stack [workflow][stack.yml] and
+[playbook][ansible-stack], and the app's [`metrics.js`][metrics.js].
+
 - **Instrumentation:** the app exposes `/metrics`, a request-duration histogram labelled by
   method, route, and status. Prometheus adds the track from the scrape target ([#27], [#116]).
 - **Prometheus:** it scrapes both tracks, and recording rules compute error rate and p95
@@ -93,6 +107,9 @@ under Finished follow its four columns, left to right.
   [#73], [#74]).
 
 ### Infrastructure and repository
+
+Code: [`provision.yml`][provision.yml], [`runners.yml`][runners.yml],
+[`dependabot.yml`][dependabot.yml], and [`app/`][app].
 
 - **Provisioning:** one Ansible playbook configures both VMs: Docker with Compose and buildx, a
   deploy user, and nginx's published port restricted to the control node's address in Docker's
@@ -117,6 +134,8 @@ under Finished follow its four columns, left to right.
   [#13], [#14], [#36], [#37], [#39], [#40]).
 
 ### Releases
+
+The [tags] mark each release that reached production.
 
 - **Rehearsals with a stand-in app,** before the coffee app arrived: 0.0.1 deployed to an empty
   production and was tagged. 0.0.2 showed the guard that a release branch contains `main`.
@@ -308,3 +327,22 @@ Each change has a reason, and the final report explains it.
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [proposal]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal.md
 [proposal-figure]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal-pipeline.png
+[commits]: https://github.com/Akshay-Dongare/canary-release-pipeline/commits/dev?author=Akshay-Dongare
+[tags]: https://github.com/Akshay-Dongare/canary-release-pipeline/tags
+[ci.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/workflows/ci.yml
+[suite-runner]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/scripts/ci/run-suite.sh
+[tests]: https://github.com/Akshay-Dongare/canary-release-pipeline/tree/dev/tests
+[release.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/workflows/release.yml
+[release-scripts]: https://github.com/Akshay-Dongare/canary-release-pipeline/tree/dev/scripts/release
+[canary.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/workflows/canary.yml
+[ansible-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/ansible/canary.yml
+[canary_gate.py]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/scripts/canary_gate.py
+[deploy]: https://github.com/Akshay-Dongare/canary-release-pipeline/tree/dev/deploy
+[monitoring]: https://github.com/Akshay-Dongare/canary-release-pipeline/tree/dev/monitoring
+[stack.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/workflows/stack.yml
+[ansible-stack]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/ansible/stack.yml
+[metrics.js]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/app/metrics.js
+[provision.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/ansible/provision.yml
+[runners.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/ansible/runners.yml
+[dependabot.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/dependabot.yml
+[app]: https://github.com/Akshay-Dongare/canary-release-pipeline/tree/dev/app
