@@ -9,13 +9,44 @@ releases that Prometheus metrics promote or roll back.
 
 - Akshay Dongare
 
+## Where things are
+
+Documents:
+
+- [Final report](docs/final-report.md): the pipeline, the area of depth, the changes from the
+  proposal, and the results with links to their runs.
+- [Status report](docs/status-report.md): finished and remaining work, with the issues, pull
+  requests, and code behind each part.
+- [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
+
+Code:
+
+- [`.github/`](.github/): the CI, release, canary, and stack workflows, the Dependabot config, and
+  the issue and pull request templates.
+- [`ansible/`](ansible/): the playbooks that configure the VMs and deploy to them.
+- [`app/`](app/): the coffee app the pipeline builds and deploys.
+- [`deploy/`](deploy/): the Docker Compose stack and the nginx config.
+- [`docs/`](docs/): the reports, the proposal, and the pipeline figures.
+- [`monitoring/`](monitoring/): the Prometheus, Alertmanager, and Grafana config.
+- [`scripts/`](scripts/): the canary gate and the scripts the workflows run.
+- [`tests/`](tests/): the pipeline's test suites.
+
+Process:
+
+- [Git workflow](#git-workflow) and [branch protection](#branch-protection): the rules every
+  change follows.
+- [Issues](https://github.com/Akshay-Dongare/canary-release-pipeline/issues?q=is%3Aissue),
+  [pull requests](https://github.com/Akshay-Dongare/canary-release-pipeline/pulls?q=is%3Apr),
+  and [milestones](https://github.com/Akshay-Dongare/canary-release-pipeline/milestones):
+  the record of each change.
+- [Workflow runs](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/README.md)
+  and [tags](https://github.com/Akshay-Dongare/canary-release-pipeline/tags): the
+  record of each release.
+
 ## Area of depth
 
 Robust runtime monitoring. Prometheus, Grafana, and Alertmanager measure every canary
-release, and the deploy job promotes or rolls back the canary from those metrics. The
-[project proposal](docs/proposal.md) has the full plan, and
-[`docs/proposal.pdf`](docs/proposal.pdf) is its PDF copy. The
-[status report](docs/status-report.md) tracks the work against it.
+release, and the deploy job promotes or rolls back the canary from those metrics.
 
 The monitoring configuration lives in [`monitoring/`](monitoring/). Its
 [README](monitoring/README.md) defines the metric contract the app must meet and the
