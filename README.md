@@ -112,12 +112,19 @@ Its [README](app/README.md) covers the routes, the version holds, and where it c
 
 ## Infrastructure
 
-Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
-configures both; [`ansible/README.md`](ansible/README.md) covers the steps for each reservation.
+Two Linux VMs, staging and production, run the app. Four Ansible playbooks manage them, and
+[`ansible/README.md`](ansible/README.md) covers the steps for each reservation:
+
+- [`provision.yml`](ansible/provision.yml) configures both VMs.
+- [`runners.yml`](ansible/runners.yml) registers the self-hosted runners.
+- [`stack.yml`](ansible/stack.yml) copies the nginx and monitoring config to a VM and starts
+  Prometheus, Alertmanager, and Grafana.
+- [`canary.yml`](ansible/canary.yml) deploys the app and shifts traffic between its stable and
+  canary tracks.
 
 GitHub-hosted runners are disabled for this repository, so every workflow runs on self-hosted
-runners on the two VMs, registered by [`ansible/runners.yml`](ansible/runners.yml) with the
-labels `vm` plus `staging` or `production`. Workflows run only while a reservation is up.
+runners on the two VMs, with the labels `vm` plus `staging` or `production`. Workflows run only
+while a reservation is up.
 
 ## Checks
 
