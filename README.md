@@ -69,15 +69,25 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 
 ## Required pipeline elements
 
-- [x] GitHub Actions
-- [x] A linting step
-- [x] A testing step
-- [x] Secret management through GitHub
-- [x] An Ansible playbook to configure a staging / test environment
-- [x] Branch protection rules
-- [x] A release branch trigger
-- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
-- [x] Deployment in a container
+- [x] GitHub Actions: the workflows in [`.github/workflows/`](.github/workflows/)
+- [x] A linting step: the `Lint` job in [`ci.yml`](.github/workflows/ci.yml)
+- [x] A testing step: the `Test` job in [`ci.yml`](.github/workflows/ci.yml), which runs the
+  suites in [`tests/`](tests/) and [`app/test/`](app/test/)
+- [x] Secret management through GitHub: `DISCORD_WEBHOOK_URL` and `GRAFANA_ADMIN_PASSWORD`, read
+  through the `secrets` context in [`stack.yml`](.github/workflows/stack.yml),
+  [`release.yml`](.github/workflows/release.yml), and
+  [`canary.yml`](.github/workflows/canary.yml)
+- [x] An Ansible playbook to configure a staging / test environment:
+  [`ansible/provision.yml`](ansible/provision.yml) and [`ansible/stack.yml`](ansible/stack.yml)
+- [x] Branch protection rules: on `main`, `dev`, and `release/*`, listed under
+  [Branch protection](#branch-protection)
+- [x] A release branch trigger: [`release.yml`](.github/workflows/release.yml) runs on every push
+  to `release/*`
+- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics,
+  in [`canary.yml`](.github/workflows/canary.yml), [`ansible/canary.yml`](ansible/canary.yml),
+  and [`scripts/canary_gate.py`](scripts/canary_gate.py)
+- [x] Deployment in a container: [`app/Dockerfile`](app/Dockerfile) and
+  [`deploy/compose.yml`](deploy/compose.yml)
 
 ## App
 
