@@ -162,7 +162,8 @@ The [tags] mark each release that reached production.
 
 ## Changes from the proposal
 
-Each change has a reason, and the final report explains it.
+The area of depth is unchanged: Robust Runtime Monitoring. Each change below has a reason, and
+the final report explains it.
 
 - **Runners:** CI runs on the self-hosted VM runners, because GitHub-hosted runners are
   disabled for this repository ([#42]), a case the proposal's risks section planned for.
