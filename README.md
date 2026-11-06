@@ -9,13 +9,44 @@ releases that Prometheus metrics promote or roll back.
 
 - Akshay Dongare
 
+## Where things are
+
+Documents:
+
+- [Final report](docs/final-report.md): the pipeline, the area of depth, the changes from the
+  proposal, and the results with links to their runs.
+- [Status report](docs/status-report.md): finished and remaining work, with the issues, pull
+  requests, and code behind each part.
+- [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
+
+Code:
+
+- [`.github/`](.github/): the CI, release, canary, and stack workflows, the Dependabot config, and
+  the issue and pull request templates.
+- [`ansible/`](ansible/): the playbooks that configure the VMs and deploy to them.
+- [`app/`](app/): the coffee app the pipeline builds and deploys.
+- [`deploy/`](deploy/): the Docker Compose stack and the nginx config.
+- [`docs/`](docs/): the reports, the proposal, and the pipeline figures.
+- [`monitoring/`](monitoring/): the Prometheus, Alertmanager, and Grafana config.
+- [`scripts/`](scripts/): the canary gate and the scripts the workflows run.
+- [`tests/`](tests/): the pipeline's test suites.
+
+Process:
+
+- [Git workflow](#git-workflow) and [branch protection](#branch-protection): the rules every
+  change follows.
+- [Issues](https://github.com/Akshay-Dongare/canary-release-pipeline/issues?q=is%3Aissue),
+  [pull requests](https://github.com/Akshay-Dongare/canary-release-pipeline/pulls?q=is%3Apr),
+  and [milestones](https://github.com/Akshay-Dongare/canary-release-pipeline/milestones):
+  the record of each change.
+- [Workflow runs](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/README.md)
+  and [tags](https://github.com/Akshay-Dongare/canary-release-pipeline/tags): the
+  record of each release.
+
 ## Area of depth
 
 Robust runtime monitoring. Prometheus, Grafana, and Alertmanager measure every canary
-release, and the deploy job promotes or rolls back the canary from those metrics. The
-[project proposal](docs/proposal.md) has the full plan, and
-[`docs/proposal.pdf`](docs/proposal.pdf) is its PDF copy. The
-[status report](docs/status-report.md) tracks the work against it.
+release, and the deploy job promotes or rolls back the canary from those metrics.
 
 The monitoring configuration lives in [`monitoring/`](monitoring/). Its
 [README](monitoring/README.md) defines the metric contract the app must meet and the
@@ -38,15 +69,25 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 
 ## Required pipeline elements
 
-- [x] GitHub Actions
-- [x] A linting step
-- [x] A testing step
-- [x] Secret management through GitHub
-- [x] An Ansible playbook to configure a staging / test environment
-- [x] Branch protection rules
-- [x] A release branch trigger
-- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
-- [x] Deployment in a container
+- [x] GitHub Actions: the workflows in [`.github/workflows/`](.github/workflows/)
+- [x] A linting step: the `Lint` job in [`ci.yml`](.github/workflows/ci.yml)
+- [x] A testing step: the `Test` job in [`ci.yml`](.github/workflows/ci.yml), which runs the
+  suites in [`tests/`](tests/) and [`app/test/`](app/test/)
+- [x] Secret management through GitHub: `DISCORD_WEBHOOK_URL` and `GRAFANA_ADMIN_PASSWORD`, read
+  through the `secrets` context in [`stack.yml`](.github/workflows/stack.yml),
+  [`release.yml`](.github/workflows/release.yml), and
+  [`canary.yml`](.github/workflows/canary.yml)
+- [x] An Ansible playbook to configure a staging / test environment:
+  [`ansible/provision.yml`](ansible/provision.yml) and [`ansible/stack.yml`](ansible/stack.yml)
+- [x] Branch protection rules: on `main`, `dev`, and `release/*`, listed under
+  [Branch protection](#branch-protection)
+- [x] A release branch trigger: [`release.yml`](.github/workflows/release.yml) runs on every push
+  to `release/*`
+- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics,
+  in [`canary.yml`](.github/workflows/canary.yml), [`ansible/canary.yml`](ansible/canary.yml),
+  and [`scripts/canary_gate.py`](scripts/canary_gate.py)
+- [x] Deployment in a container: [`app/Dockerfile`](app/Dockerfile) and
+  [`deploy/compose.yml`](deploy/compose.yml)
 
 ## App
 
@@ -71,12 +112,19 @@ Its [README](app/README.md) covers the routes, the version holds, and where it c
 
 ## Infrastructure
 
-Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
-configures both; [`ansible/README.md`](ansible/README.md) covers the steps for each reservation.
+Two Linux VMs, staging and production, run the app. Four Ansible playbooks manage them, and
+[`ansible/README.md`](ansible/README.md) covers the steps for each reservation:
+
+- [`provision.yml`](ansible/provision.yml) configures both VMs.
+- [`runners.yml`](ansible/runners.yml) registers the self-hosted runners.
+- [`stack.yml`](ansible/stack.yml) copies the nginx and monitoring config to a VM and starts
+  Prometheus, Alertmanager, and Grafana.
+- [`canary.yml`](ansible/canary.yml) deploys the app and shifts traffic between its stable and
+  canary tracks.
 
 GitHub-hosted runners are disabled for this repository, so every workflow runs on self-hosted
-runners on the two VMs, registered by [`ansible/runners.yml`](ansible/runners.yml) with the
-labels `vm` plus `staging` or `production`. Workflows run only while a reservation is up.
+runners on the two VMs, with the labels `vm` plus `staging` or `production`. Workflows run only
+while a reservation is up.
 
 ## Checks
 
@@ -145,6 +193,14 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - The CI workflow's `Lint`, `Test`, and `Build` jobs must pass, each reported by GitHub
   Actions, on a branch that is up to date with its base. CI runs on the VM runners, so a pull
   request can merge only while a reservation is up.
+
+The rules' settings page takes admin access. Anyone who can read the repository can see the
+required checks through the branch API, with `main` or a release branch such as `release/0.1.2`
+in place of `dev`:
+
+```bash
+gh api repos/Akshay-Dongare/canary-release-pipeline/branches/dev --jq .protection
+```
 
 ## Cutting a release
 
