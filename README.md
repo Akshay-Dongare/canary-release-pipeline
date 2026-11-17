@@ -15,8 +15,8 @@ Documents:
 
 - [Final report](docs/final-report.md): the pipeline, the area of depth, the changes from the
   proposal, and the results with links to their runs.
-- [Status report](docs/status-report.md): finished and remaining work, with the issues, pull
-  requests, and code behind each part.
+- [Status report](status_report.md): progress against the proposal's pipeline figure, commits
+  in the area of depth, blockers, and the modifications from the proposal.
 - [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
 
 Code:
@@ -26,7 +26,7 @@ Code:
 - [`ansible/`](ansible/): the playbooks that configure the VMs and deploy to them.
 - [`app/`](app/): the coffee app the pipeline builds and deploys.
 - [`deploy/`](deploy/): the Docker Compose stack and the nginx config.
-- [`docs/`](docs/): the reports, the proposal, and the pipeline figures.
+- [`docs/`](docs/): the final report, the proposal, and the pipeline figures.
 - [`monitoring/`](monitoring/): the Prometheus, Alertmanager, and Grafana config.
 - [`scripts/`](scripts/): the canary gate and the scripts the workflows run.
 - [`tests/`](tests/): the pipeline's test suites.
