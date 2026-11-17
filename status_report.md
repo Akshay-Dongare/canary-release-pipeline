@@ -6,13 +6,28 @@ Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 
 Team: Akshay Dongare, the team's one member. Status on November 17, 2026.
 
-## Summary
+- **[Statement on Progress](#statement-on-progress):** every box in the proposal's pipeline figure
+  is built, and the pipeline runs end to end with the coffee app. The demo video and the
+  final report remain.
+- **[Link(s) to Commits](#links-to-commits):** six commits that build the area of depth, from the
+  app's metrics to the canary gate's decision.
+- **[Blockers](#blockers):** none stops the remaining work. VM reservations end, so CI and
+  deployments run only while one is up.
+- **[Project Modifications](#project-modifications):** eleven changes to the design, each with its
+  reason. The area of depth is unchanged.
 
-Every part of the pipeline in the [proposal] is built and runs end to end with
-the coffee app. A pull request into `dev` is linted, tested, and has its container
-image built and checked. Pushing a `release/X.Y.Z` branch deploys it to the staging VM, then
-smoke-tests and load-tests it. Merging its pull request into `main` starts a canary on the
-production VM, and the canary gate promotes it or rolls it back from Prometheus metrics.
+## Statement on Progress
+
+![The proposal's pipeline figure: CI, release and staging, production canary, and runtime monitoring](docs/proposal-pipeline.png)
+
+As shown in our deployment pipeline figure, from the [proposal], a pull request into `dev` is
+linted, tested, and has its container image built and checked. Pushing a `release/X.Y.Z` branch
+deploys it to the staging VM, then smoke-tests and load-tests it. Merging its pull request into
+`main` starts a canary on the production VM, and Prometheus metrics decide whether the canary is
+promoted or rolled back. Every box in the figure's four columns and the three along its bottom is
+built, and the pipeline runs end to end with the coffee app. Where a box was built
+differently, [Project Modifications](#project-modifications) gives the change and its reason. What
+remains is the demo video and the final report.
 
 The proposal's success criterion is met, with one difference. Release 0.1.1, slowed by 100 ms
 on purpose, passed staging, and the canary gate rolled it back with no manual step: its p95
@@ -22,23 +37,11 @@ until the rollback. The notice is the canary job's Discord post rather than an A
 alert, since 239 ms is below the 500 ms alert threshold. Its revert, 0.1.2, was promoted and
 tagged `v0.1.2` ([run][run-0.1.2]).
 
-What remains is the demo video and the final report.
-
-## The pipeline
-
-![The pipeline as built: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
-
-This is the [proposal's figure][proposal-figure], updated to match what was built. Every box in
-it is finished, and Changes from the proposal covers where the design changed. The first four
-sections under Finished follow its four columns, left to right.
-
-## Finished
-
 Akshay Dongare, the team's one member, did all of this. The evidence is the
 [commit history][commits], the issues and pull requests linked from each item, and the code
-linked from each section.
+linked from each column. The sections below follow the figure from left to right.
 
-### CI
+### CI · GitHub Actions: done
 
 Code: [`ci.yml`][ci.yml], [`run-suite.sh`][suite-runner], and the suites in [`tests/`][tests].
 
@@ -51,13 +54,10 @@ Code: [`ci.yml`][ci.yml], [`run-suite.sh`][suite-runner], and the suites in [`te
   race in the k6 suite was fixed at its cause ([#102], [#103]).
 - **Build:** a two-stage app image that runs as a non-root user with a health check, built and
   checked once the tests pass ([#18], [#117]).
-- **Required checks:** `main`, `dev`, and `release/*` require a pull request with Lint, Test,
-  and Build passing on an up-to-date branch, and block force pushes and deletion ([#6], [#12],
-  [#38], [#72], [#19], [#120]).
 - **Runners:** every workflow in `.github/workflows` runs on self-hosted runners on the two VMs, which Ansible registers. Only GitHub's own Dependabot jobs run on GitHub-hosted runners
   ([#42], [#52], [#21], [#51]).
 
-### Release and staging
+### Release & Staging: done
 
 Code: [`release.yml`][release.yml] and [`scripts/release/`][release-scripts].
 
@@ -72,7 +72,7 @@ Code: [`release.yml`][release.yml] and [`scripts/release/`][release-scripts].
 - **The app:** releases build the app from `app/`, and the smoke and k6 tests use its real
   routes ([#118], [#119]).
 
-### Production canary
+### Production · Canary Release: done
 
 Code: [`canary.yml`][canary.yml], the [canary playbook][ansible-canary],
 [`canary_gate.py`][canary_gate.py], and [`deploy/`][deploy].
@@ -89,7 +89,7 @@ Code: [`canary.yml`][canary.yml], the [canary playbook][ansible-canary],
   annotation names the decision and points to the job summary, which lists the reasons ([#75],
   [#76], [#68], [#69]).
 
-### Runtime monitoring, the area of depth
+### Runtime Monitoring · Area of Depth: done
 
 Code: [`monitoring/`][monitoring], the stack [workflow][stack.yml] and
 [playbook][ansible-stack], and the app's [`metrics.js`][metrics.js].
@@ -106,25 +106,31 @@ Code: [`monitoring/`][monitoring], the stack [workflow][stack.yml] and
   route through Alertmanager to Discord, and a test alert proves the route ([#30], [#44], [#46],
   [#73], [#74]).
 
-### Infrastructure and repository
+### GitHub Secrets, Branch protection, Ansible control node: done
 
-Code: [`provision.yml`][provision.yml], [`runners.yml`][runners.yml],
-[`dependabot.yml`][dependabot.yml], and [`app/`][app].
+Code: [`provision.yml`][provision.yml] and [`runners.yml`][runners.yml].
 
-- **Provisioning:** one Ansible playbook configures both VMs: Docker with Compose and buildx, a
+- **GitHub Secrets:** the Discord webhook URL and the Grafana admin password are repository
+  secrets, read only through the `secrets` context ([#22]).
+- **Branch protection:** `main`, `dev`, and `release/*` require a pull request with Lint, Test,
+  and Build passing on an up-to-date branch, and block force pushes and deletion ([#6], [#12],
+  [#38], [#72], [#19], [#120]).
+- **Ansible control node:** one playbook configures both VMs: Docker with Compose and buildx, a
   deploy user, and nginx's published port restricted to the control node's address in Docker's
   `DOCKER-USER` chain. The control node's SSH sessions send keepalives, so they last a whole
   reservation ([#20], [#50], [#65], [#66], [#92], [#93], [#97], [#98]).
-- **Secrets:** the Discord webhook URL and the Grafana admin password are repository secrets,
-  read only through the `secrets` context ([#22]).
+
+### Outside the figure: done
+
+Code: [`app/`][app] and [`dependabot.yml`][dependabot.yml].
+
 - **The app:** added in `app/` with every dependency current except chai, held on 4
   because chai 5 and later load only as ES modules, and `npm ci` runs without warnings ([#15],
   [#110], [#114], [#115]).
 - **Dependencies:** Dependabot opens weekly pull requests for the GitHub Actions, the base
   images, the stack images, the lint tools, and the app's packages, and CI checks each like any
-  other change ([#94], [#95], [#96], [#124], [#127], [#129],
-  [#134]). The containers `ci.yml` runs are bumped by
-  hand to match ([#132], [#133]).
+  other change ([#94], [#95], [#96], [#124], [#127], [#129], [#134]). The containers `ci.yml`
+  runs are bumped by hand to match ([#132], [#133]).
 - **Dependabot fixes:** GitHub refused the base-image entry's pull requests while the lint
   image lived under `.github/`. Moving it to `scripts/ci/lint/` let the next run open its pull
   request, which confirmed the cause ([#111], [#125]). That pull request moved Python to 3.15,
@@ -137,7 +143,7 @@ Code: [`provision.yml`][provision.yml], [`runners.yml`][runners.yml],
   links, and a README that maps the repository ([#135], [#136], [#137], [#138], [#139], [#140],
   [#141], [#142]).
 
-### Releases
+### Releases through the pipeline
 
 The [tags] mark each release that reached production.
 
@@ -152,22 +158,73 @@ The [tags] mark each release that reached production.
 - **The coffee app:** 0.1.0 passed staging and deployed to production. 0.1.1 and 0.1.2 are the
   faulty release and its fix above ([#121], [#122], [#123]).
 
-## In progress
-
-- **The final report** ([#34]) is written and merged ([#136]), and the pipeline figure now shows
-  the pipeline as built ([#126]). It gets the demo's runs after the recording.
-
-## Remaining
+### Remaining
 
 - **The demo video** ([#35]): a pull request through CI, a release through staging, and a
   canary to production, then a faulty canary rolled back on metrics, with the dashboard and
   the alert.
-- **The final report** ([#34]), finished after the demo and due November 30.
+- **The final report** ([#34]): written and merged ([#136]), with the pipeline figure redrawn to
+  show the pipeline as built ([#126]). It gets the demo's runs after the recording and is due
+  November 30.
 
-## Changes from the proposal
+## Link(s) to Commits
 
-The area of depth is unchanged: Robust Runtime Monitoring. Each change below has a reason, and
-the final report explains it.
+Every commit other than Dependabot's is by Akshay Dongare, the team's one member
+([his commits][commits]). These six build the area of depth, Robust Runtime Monitoring, in the
+order the data flows: the app measures each request, Prometheus aggregates it per track, the
+canary gate turns the numbers into a decision, and alert rules watch the running release.
+
+- [`98e2a66`][commit-metrics] "feat(app): record request durations and serve /metrics": one
+  request-duration histogram labelled by method, route template, and status. A request no route
+  handles is labelled `unmatched`, so random paths cannot grow the series count, and scrapes are
+  not counted ([#116]).
+- [`b82d874`][commit-rules] "feat(monitoring): add per-track recording rules": request rate, 5xx
+  rate, error ratio, and p95 latency per track, and a track with traffic but no errors reports 0
+  rather than no series. They feed the dashboard and the alert rules ([#45]).
+- [`590ae21`][commit-decide] "feat(canary): decide promotion from canary and stable metrics": the
+  gate rolls back when the canary's error ratio or p95 latency passes an absolute ceiling or a
+  margin over stable, when it served too little traffic to judge, or when its data is missing
+  ([#48]).
+- [`03b1736`][commit-query] "feat(canary): query prometheus and report the decision": the gate
+  queries Prometheus over the analysis window and writes each track's numbers and every rollback
+  reason to the job summary. An unreachable Prometheus leaves the canary undecided, and the
+  deploy job rolls back an undecided canary ([#48]).
+- [`c528b3e`][commit-raw] "fix(canary): judge the window from raw counters, weighted by
+  requests": averaging the one-minute ratios let a single quiet minute's 0/0 make the whole
+  window undefined, so the gate now takes each track's request and 5xx counts as increases over
+  the window, and p95 from the window's bucket rates ([#58]).
+- [`07f5f05`][commit-alerts] "feat(monitoring): alert on error ratio, p95 latency, and a down
+  stable target": a 5xx ratio above 5% for two minutes and an unreachable stable target for a
+  minute are critical, and p95 above 500 ms for five minutes is a warning ([#46]).
+
+The effort in the area of depth goes beyond these commits: the stack, the dashboard, and the
+Discord route under Runtime Monitoring above complete it. Before the coffee app arrived, drills
+on production with a stand-in that could fail or slow down on demand rolled the canary back on
+error ratio alone and on p95 alone, and promoted healthy releases ([#61], [#62], [#79], [#80]).
+With the app, the gate rolled back 0.1.1 on p95 and promoted 0.1.2.
+
+## Blockers
+
+None stops the remaining work. One constraint slows it:
+
+- **VM reservations end.** The staging and production VMs are reservations on a shared VM host. Each ends after
+  some hours, and the next one starts from a fresh image, so the runners, the monitoring stack,
+  and the deployed app are set up again on each. CI runs only on those runners, so pull requests
+  wait for the next reservation for their checks. Ansible provisions each new pair and registers
+  its runners ([#20], [#21]), and a dispatch of the canary workflow redeploys the last release to
+  production.
+
+Two others were worked around, and Project Modifications covers them: GitHub-hosted runners are
+disabled for this repository ([#42]), and the organization's managed GitHub accounts cannot publish packages
+to their user namespace ([#24]).
+
+## Project Modifications
+
+The area of depth is unchanged: Robust Runtime Monitoring. The design changed in the eleven
+places below, each for a reason, and the final report explains each. The figure is the
+proposal's, updated to show the pipeline as built ([#126]).
+
+![The pipeline as built: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
 
 - **Runners:** CI runs on the self-hosted VM runners, because GitHub-hosted runners are
   disabled for this repository ([#42]), a case the proposal's risks section planned for.
@@ -341,7 +398,6 @@ the final report explains it.
 [run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [proposal]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal.md
-[proposal-figure]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal-pipeline.png
 [commits]: https://github.com/Akshay-Dongare/canary-release-pipeline/commits/dev?author=Akshay-Dongare
 [tags]: https://github.com/Akshay-Dongare/canary-release-pipeline/tags
 [ci.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/workflows/ci.yml
@@ -361,3 +417,9 @@ the final report explains it.
 [runners.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/ansible/runners.yml
 [dependabot.yml]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/.github/dependabot.yml
 [app]: https://github.com/Akshay-Dongare/canary-release-pipeline/tree/dev/app
+[commit-metrics]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/98e2a66bbd47e5c413e4448daf6436c5d1cd3739
+[commit-rules]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/b82d8740ba71c78df6e7b8ebb8b8d7feb28d611f
+[commit-decide]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/590ae213e9ddc64ec58e0a005657a58f031dec74
+[commit-query]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/03b1736f372616a1732fd090a5a1089a93a52599
+[commit-raw]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/c528b3e726642f81d927183820c65333bd21fe83
+[commit-alerts]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/07f5f0556a73631f29c91c2905d3b93b9e87ad54

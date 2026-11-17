@@ -15,8 +15,8 @@ Documents:
 
 - [Final report](docs/final-report.md): the pipeline, the area of depth, the changes from the
   proposal, and the results with links to their runs.
-- [Status report](status_report.md): finished and remaining work, with the issues, pull
-  requests, and code behind each part.
+- [Status report](status_report.md): progress against the proposal's pipeline figure, commits
+  in the area of depth, blockers, and the modifications from the proposal.
 - [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
 
 Code:
