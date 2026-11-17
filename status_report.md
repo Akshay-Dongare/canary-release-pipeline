@@ -4,7 +4,7 @@ A DevOps project, Fall 2026
 
 Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 
-Team: Akshay Dongare, the team's one member. Status on November 1, 2026.
+Team: Akshay Dongare, the team's one member. Status on November 17, 2026.
 
 ## Summary
 
@@ -122,7 +122,8 @@ Code: [`provision.yml`][provision.yml], [`runners.yml`][runners.yml],
   [#110], [#114], [#115]).
 - **Dependencies:** Dependabot opens weekly pull requests for the GitHub Actions, the base
   images, the stack images, the lint tools, and the app's packages, and CI checks each like any
-  other change ([#94], [#95], [#96], [#124], [#127]). The containers `ci.yml` runs are bumped by
+  other change ([#94], [#95], [#96], [#124], [#127], [#129],
+  [#134]). The containers `ci.yml` runs are bumped by
   hand to match ([#132], [#133]).
 - **Dependabot fixes:** GitHub refused the base-image entry's pull requests while the lint
   image lived under `.github/`. Moving it to `scripts/ci/lint/` let the next run open its pull
@@ -132,6 +133,9 @@ Code: [`provision.yml`][provision.yml], [`runners.yml`][runners.yml],
 - **Repository:** the license, README, `.gitignore`, issue and pull request templates, and the
   proposal with its figure ([#1], [#2], [#3], [#4], [#5], [#7], [#8], [#9], [#10], [#11],
   [#13], [#14], [#36], [#37], [#39], [#40]).
+- **Reports:** this status report and the final report, the status report's figure and code
+  links, and a README that maps the repository ([#135], [#136], [#137], [#138], [#139], [#140],
+  [#141], [#142]).
 
 ### Releases
 
@@ -150,8 +154,8 @@ The [tags] mark each release that reached production.
 
 ## In progress
 
-- **The final report** ([#34]) is drafted, and the pipeline figure now shows the pipeline as
-  built ([#126]).
+- **The final report** ([#34]) is written and merged ([#136]), and the pipeline figure now shows
+  the pipeline as built ([#126]). It gets the demo's runs after the recording.
 
 ## Remaining
 
@@ -320,10 +324,20 @@ the final report explains it.
 [#125]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/125
 [#126]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/126
 [#127]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/127
+[#129]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/129
 [#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
 [#131]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/131
 [#132]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/132
 [#133]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/133
+[#134]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/134
+[#135]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/135
+[#136]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/136
+[#137]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/137
+[#138]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/138
+[#139]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/139
+[#140]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/140
+[#141]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/141
+[#142]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/142
 [run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [proposal]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal.md
