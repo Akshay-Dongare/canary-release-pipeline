@@ -33,11 +33,11 @@ The proposal's success criterion is met, with one difference. Release 0.1.1, slo
 on purpose, passed staging, and the canary gate rolled it back with no manual step: its p95
 latency was 239 ms against the 31 ms allowed (stable's 5 ms plus 20%, plus 25 ms), with no
 errors on either track ([run][run-0.1.1], marked failed by design, since a rollback fails the
-job). The 239 ms is Prometheus's estimate within its 100 to 250 ms histogram bucket; each request
-was about 100 ms slower. The dashboard's p95 panel showed the canary at 240 ms beside stable's
-5 ms until the rollback. The one difference is the notice: the canary job's Discord post rather
-than an Alertmanager alert, since 239 ms is below the 500 ms alert threshold. Its revert, 0.1.2,
-was promoted and tagged `v0.1.2` ([run][run-0.1.2]).
+job). The 239 ms is Prometheus's estimate within the app's 100 to 250 ms histogram bucket; each
+request was about 100 ms slower. The dashboard's p95 panel showed the canary at about 240 ms
+beside stable's 5 ms until the rollback. The one difference is the notice: the canary job's
+Discord post rather than an Alertmanager alert, since 239 ms is below the 500 ms alert threshold.
+0.1.1's revert, 0.1.2, was promoted and tagged `v0.1.2` ([run][run-0.1.2]).
 
 Akshay Dongare, the team's one member, did all of this. The evidence is the
 [commit history][commits], the issues and pull requests linked from each item, and the code
@@ -135,15 +135,16 @@ Code: [`app/`][app] and [`dependabot.yml`][dependabot.yml].
   [#146], [#147]). The containers `ci.yml` runs are bumped by hand to match ([#132], [#133]).
 - **Dependabot fixes:** GitHub refused the base-image entry's pull requests while the lint
   image lived under `.github/`. Moving it to `scripts/ci/lint/` let the next run open its pull
-  request ([#128]), which confirmed the cause ([#111], [#125]). That pull request moved Python to
+  request ([#128]), which confirmed the cause ([#111], [#125]). That pull request proposed Python
   3.15, which ansible-lint could not run on at the time, so the entry now holds Python at its minor
   version ([#130], [#131]).
 - **Repository:** the license, README, `.gitignore`, issue and pull request templates, and the
   proposal with its figure ([#1], [#2], [#3], [#4], [#5], [#7], [#8], [#9], [#10], [#11],
   [#13], [#14], [#36], [#37], [#39], [#40]).
 - **Reports:** this status report ([#33]) and the final report; the status report's figure, code
-  links, and move to `status_report.md` in four sections; and a README that maps the repository
-  ([#135], [#136], [#137], [#138], [#139], [#140], [#141], [#142], [#148], [#149]).
+  links, move to `status_report.md` in four sections, and corrections; and a README that maps the
+  repository ([#135], [#136], [#137], [#138], [#139], [#140], [#141], [#142], [#148], [#149],
+  [#150], [#151]).
 
 ### Releases through the pipeline
 
@@ -154,8 +155,8 @@ The [tags] mark each release that reached production.
   0.0.3 and 0.0.5 passed staging and the canary. 0.0.4 carried a deliberate fault, and k6
   stopped it on staging at 10% errors before any pull request. 0.0.6, slowed by 100 ms, passed
   staging, and the canary rolled it back on p95, untagged. 0.0.7 reverted it ([#32], [#87],
-  [#90], [#91], [#104], [#107], [#108], [#109]). Canary drills with a stand-in that could fail or slow
-  down on demand rolled back on error ratio alone ([#61], [#62]) and on p95 alone ([#79],
+  [#90], [#91], [#104], [#107], [#108], [#109]). Canary drills with a stand-in that could fail or
+  slow down on demand rolled back on error ratio alone ([#61], [#62]) and on p95 alone ([#79],
   [#80]), and promoted healthy releases.
 - **The coffee app:** 0.1.0 passed staging and deployed to production. 0.1.1 and 0.1.2 are the
   faulty release and its fix above ([#121], [#122], [#123]).
@@ -218,8 +219,8 @@ None stops the remaining work. One constraint slows it:
   production.
 
 Two others were worked around, and Project Modifications covers them: GitHub-hosted runners are
-disabled for this repository's workflows ([#42]), and the organization's managed GitHub accounts cannot publish packages
-to their user namespace ([#24]).
+disabled for this repository's own workflows ([#42]), and the organization's managed GitHub accounts cannot
+publish packages to their user namespace ([#24]).
 
 ## Project Modifications
 
@@ -230,7 +231,8 @@ proposal's, updated to show the pipeline as built ([#126]).
 ![The pipeline as built: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
 
 - **Runners:** CI runs on the self-hosted VM runners, because GitHub-hosted runners are
-  disabled for this repository ([#42]), a case the proposal's risks section planned for.
+  disabled for this repository's own workflows ([#42]), a case the proposal's risks section
+  planned for.
 - **No registry:** the organization's managed GitHub accounts cannot publish packages to their user
   namespace, which owns this repository ([#24]), so each VM builds the image from the release
   commit.
@@ -407,6 +409,8 @@ proposal's, updated to show the pipeline as built ([#126]).
 [#147]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/147
 [#148]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/148
 [#149]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/149
+[#150]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/150
+[#151]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/151
 [run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [run-drill-5xx]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40038475088.md
