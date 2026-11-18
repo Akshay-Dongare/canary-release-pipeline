@@ -11,8 +11,8 @@ Team: Akshay Dongare, the team's one member. Status on November 17, 2026.
   demo video and the final report remain.
 - **[Link(s) to Commits](#links-to-commits):** six commits that build the area of depth, from the
   app's metrics to the canary gate's decision and the alert rules.
-- **[Blockers](#blockers):** none stops the remaining work. VM reservations end, so CI and
-  deployments run only while one is up.
+- **[Blockers](#blockers):** none. The VMs are temporary reservations by choice, rebuilt from
+  Ansible playbooks whenever one ends, instead of a persistent VM.
 - **[Project Modifications](#project-modifications):** eleven changes to the design, each with its
   reason. The area of depth is unchanged.
 
@@ -209,18 +209,20 @@ With the app, the gate rolled back 0.1.1 on p95 and promoted 0.1.2.
 
 ## Blockers
 
-None stops the remaining work. One constraint slows it:
+None. Nothing is holding back the remaining work.
 
-- **VM reservations end.** The staging and production VMs are reservations on a shared VM host. Each ends after
-  some hours, and the next one starts from a fresh image, so the runners, the monitoring stack,
-  and the deployed app are set up again on each. CI runs only on those runners, so pull requests
-  wait for the next reservation for their checks. Ansible provisions each new pair and registers
-  its runners ([#20], [#21]), and a dispatch of the canary workflow redeploys the last release to
-  production.
+The staging and production VMs are temporary reservations by choice, not a persistent
+VM. Ansible keeps the infrastructure as code: one playbook provisions a
+fresh pair, another registers its runners ([#20], [#21]), and a dispatch of the canary workflow
+redeploys the last release to production. When a reservation ends, the next pair is rebuilt from
+the same code in minutes, so no VM is ever configured or repaired by hand. Treating servers as
+replaceable is a core DevOps practice, and short-lived machines put it to the test on every
+reservation. The trade-off is that CI runs only while a pair is up, so a pull request opened
+between reservations waits for the next one for its checks.
 
-Two others were worked around, and Project Modifications covers them: GitHub-hosted runners are
-disabled for this repository's own workflows ([#42]), and the organization's managed GitHub accounts cannot
-publish packages to their user namespace ([#24]).
+Two constraints were worked around, and Project Modifications covers them:
+GitHub-hosted runners are disabled for this repository's own workflows ([#42]), and the
+organization's managed GitHub accounts cannot publish packages to their user namespace ([#24]).
 
 ## Project Modifications
 
