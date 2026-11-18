@@ -169,8 +169,8 @@ The [tags] mark each release that reached production.
 
 ## Link(s) to Commits
 
-Every commit other than Dependabot's is by Akshay Dongare, the team's one member
-([his commits][commits]). These six build the area of depth, Robust Runtime Monitoring, in the
+Every commit other than Dependabot's is by Akshay Dongare ([commits by Akshay-Dongare][commits]).
+These six build the area of depth, Robust Runtime Monitoring, in the
 order the data flows: the app measures each request, Prometheus aggregates it per track, the
 canary gate turns the numbers into a decision, and alert rules watch the running release.
 
