@@ -7,10 +7,10 @@ Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 Team: Akshay Dongare, the team's one member. Status on November 17, 2026.
 
 - **[Statement on Progress](#statement-on-progress):** every box in the proposal's pipeline figure
-  is built, and the pipeline runs end to end with the coffee app. The demo video and the
-  final report remain.
+  is built, some differently, and the pipeline runs end to end with the coffee app. The
+  demo video and the final report remain.
 - **[Link(s) to Commits](#links-to-commits):** six commits that build the area of depth, from the
-  app's metrics to the canary gate's decision.
+  app's metrics to the canary gate's decision and the alert rules.
 - **[Blockers](#blockers):** none stops the remaining work. VM reservations end, so CI and
   deployments run only while one is up.
 - **[Project Modifications](#project-modifications):** eleven changes to the design, each with its
@@ -31,11 +31,13 @@ remains is the demo video and the final report.
 
 The proposal's success criterion is met, with one difference. Release 0.1.1, slowed by 100 ms
 on purpose, passed staging, and the canary gate rolled it back with no manual step: its p95
-latency was 239 ms against the 31 ms allowed from stable's 5 ms, with no errors on either track
-([run][run-0.1.1]). The dashboard's p95 panel shows the canary at 240 ms beside stable's 5 ms
-until the rollback. The notice is the canary job's Discord post rather than an Alertmanager
-alert, since 239 ms is below the 500 ms alert threshold. Its revert, 0.1.2, was promoted and
-tagged `v0.1.2` ([run][run-0.1.2]).
+latency was 239 ms against the 31 ms allowed (stable's 5 ms plus 20%, plus 25 ms), with no
+errors on either track ([run][run-0.1.1], marked failed by design, since a rollback fails the
+job). The 239 ms is Prometheus's estimate within its 100 to 250 ms histogram bucket; each request
+was about 100 ms slower. The dashboard's p95 panel showed the canary at 240 ms beside stable's
+5 ms until the rollback. The one difference is the notice: the canary job's Discord post rather
+than an Alertmanager alert, since 239 ms is below the 500 ms alert threshold. Its revert, 0.1.2,
+was promoted and tagged `v0.1.2` ([run][run-0.1.2]).
 
 Akshay Dongare, the team's one member, did all of this. The evidence is the
 [commit history][commits], the issues and pull requests linked from each item, and the code
@@ -129,19 +131,19 @@ Code: [`app/`][app] and [`dependabot.yml`][dependabot.yml].
   [#110], [#114], [#115]).
 - **Dependencies:** Dependabot opens weekly pull requests for the GitHub Actions, the base
   images, the stack images, the lint tools, and the app's packages, and CI checks each like any
-  other change ([#94], [#95], [#96], [#124], [#127], [#129], [#134]). The containers `ci.yml`
-  runs are bumped by hand to match ([#132], [#133]).
+  other change ([#94], [#95], [#96], [#124], [#127], [#129], [#134], [#143], [#145],
+  [#146], [#147]). The containers `ci.yml` runs are bumped by hand to match ([#132], [#133]).
 - **Dependabot fixes:** GitHub refused the base-image entry's pull requests while the lint
   image lived under `.github/`. Moving it to `scripts/ci/lint/` let the next run open its pull
-  request, which confirmed the cause ([#111], [#125]). That pull request moved Python to 3.15,
-  which ansible-lint cannot run on yet, so the entry now holds Python at its minor version
-  ([#130], [#131]).
+  request ([#128]), which confirmed the cause ([#111], [#125]). That pull request moved Python to
+  3.15, which ansible-lint could not run on at the time, so the entry now holds Python at its minor
+  version ([#130], [#131]).
 - **Repository:** the license, README, `.gitignore`, issue and pull request templates, and the
   proposal with its figure ([#1], [#2], [#3], [#4], [#5], [#7], [#8], [#9], [#10], [#11],
   [#13], [#14], [#36], [#37], [#39], [#40]).
-- **Reports:** this status report and the final report, the status report's figure and code
-  links, and a README that maps the repository ([#135], [#136], [#137], [#138], [#139], [#140],
-  [#141], [#142]).
+- **Reports:** this status report ([#33]) and the final report; the status report's figure, code
+  links, and move to `status_report.md` in four sections; and a README that maps the repository
+  ([#135], [#136], [#137], [#138], [#139], [#140], [#141], [#142], [#148], [#149]).
 
 ### Releases through the pipeline
 
@@ -151,8 +153,8 @@ The [tags] mark each release that reached production.
   production and was tagged. 0.0.2 showed the guard that a release branch contains `main`.
   0.0.3 and 0.0.5 passed staging and the canary. 0.0.4 carried a deliberate fault, and k6
   stopped it on staging at 10% errors before any pull request. 0.0.6, slowed by 100 ms, passed
-  staging, and the canary rolled it back on p95, untagged. 0.0.7 reverted it ([#87], [#90],
-  [#91], [#104], [#107], [#108], [#109]). Canary drills with a stand-in that could fail or slow
+  staging, and the canary rolled it back on p95, untagged. 0.0.7 reverted it ([#32], [#87],
+  [#90], [#91], [#104], [#107], [#108], [#109]). Canary drills with a stand-in that could fail or slow
   down on demand rolled back on error ratio alone ([#61], [#62]) and on p95 alone ([#79],
   [#80]), and promoted healthy releases.
 - **The coffee app:** 0.1.0 passed staging and deployed to production. 0.1.1 and 0.1.2 are the
@@ -162,10 +164,10 @@ The [tags] mark each release that reached production.
 
 - **The demo video** ([#35]): a pull request through CI, a release through staging, and a
   canary to production, then a faulty canary rolled back on metrics, with the dashboard and
-  the alert.
-- **The final report** ([#34]): written and merged ([#136]), with the pipeline figure redrawn to
-  show the pipeline as built ([#126]). It gets the demo's runs after the recording and is due
-  November 30.
+  the Discord notice.
+- **The final report** ([#34]): drafted and merged ([#136]), with the pipeline figure redrawn to
+  show the pipeline as built ([#126]). After the recording it gets links to the demo's runs, and
+  it is due November 30.
 
 ## Link(s) to Commits
 
@@ -200,7 +202,8 @@ canary gate turns the numbers into a decision, and alert rules watch the running
 The effort in the area of depth goes beyond these commits: the stack, the dashboard, and the
 Discord route under Runtime Monitoring above complete it. Before the coffee app arrived, drills
 on production with a stand-in that could fail or slow down on demand rolled the canary back on
-error ratio alone and on p95 alone, and promoted healthy releases ([#61], [#62], [#79], [#80]).
+error ratio alone ([run][run-drill-5xx]) and on p95 alone, and promoted healthy releases ([#61],
+[#62], [#79], [#80]).
 With the app, the gate rolled back 0.1.1 on p95 and promoted 0.1.2.
 
 ## Blockers
@@ -215,7 +218,7 @@ None stops the remaining work. One constraint slows it:
   production.
 
 Two others were worked around, and Project Modifications covers them: GitHub-hosted runners are
-disabled for this repository ([#42]), and the organization's managed GitHub accounts cannot publish packages
+disabled for this repository's workflows ([#42]), and the organization's managed GitHub accounts cannot publish packages
 to their user namespace ([#24]).
 
 ## Project Modifications
@@ -233,9 +236,9 @@ proposal's, updated to show the pipeline as built ([#126]).
   commit.
 - **Secrets:** only the Discord webhook URL and the Grafana admin password are secrets. There
   is no registry token, and the control node's `gh` fetches each runner registration token when
-  it registers the runner ([#22]).
+  it registers the runner ([#22], [#51]).
 - **Versions:** release branches are `release/X.Y.Z` and tags `vX.Y.Z`, full semantic versions
-  rather than `x.y`.
+  rather than `x.y`, so each fix gets its own patch version, as 0.1.2 did after 0.1.1.
 - **Release branches merge `main`:** each release reaches `main` as a merge commit that `dev`
   never gets, so a release branch must merge `main` in, and the release workflow stops one that
   has not ([#84], [#90]).
@@ -249,7 +252,8 @@ proposal's, updated to show the pipeline as built ([#126]).
 - **Firewall:** nginx's published port is restricted in Docker's `DOCKER-USER` chain, because
   Docker's published ports bypass the nftables `INPUT` chain ([#65]).
 - **Notifications:** the webhook is Discord. Besides Alertmanager's alerts, the release
-  workflows post each canary outcome and each failed staging run there ([#75]).
+  workflows post each canary outcome and each failed staging run there, since a rollback like
+  0.1.1's fires no alert ([#75], [#100]).
 - **CI triggers:** CI also runs on pushes to `dev` and on pull requests into and pushes to
   `release/*`, not only on pull requests into `dev`. The `release/*` push gives each release
   pull request its checks, because a pull request opened by the workflow's token starts no
@@ -287,6 +291,7 @@ proposal's, updated to show the pipeline as built ([#126]).
 [#30]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/30
 [#31]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/31
 [#32]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/32
+[#33]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/33
 [#34]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/34
 [#35]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/35
 [#36]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/36
@@ -381,6 +386,7 @@ proposal's, updated to show the pipeline as built ([#126]).
 [#125]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/125
 [#126]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/126
 [#127]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/127
+[#128]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/128
 [#129]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/129
 [#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
 [#131]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/131
@@ -395,8 +401,15 @@ proposal's, updated to show the pipeline as built ([#126]).
 [#140]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/140
 [#141]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/141
 [#142]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/142
+[#143]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/143
+[#145]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/145
+[#146]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/146
+[#147]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/147
+[#148]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/148
+[#149]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/149
 [run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
+[run-drill-5xx]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40038475088.md
 [proposal]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal.md
 [commits]: https://github.com/Akshay-Dongare/canary-release-pipeline/commits/dev?author=Akshay-Dongare
 [tags]: https://github.com/Akshay-Dongare/canary-release-pipeline/tags
