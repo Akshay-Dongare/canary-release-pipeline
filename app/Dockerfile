@@ -1,11 +1,11 @@
 # The coffee app. The first stage installs only the locked runtime packages; the second copies
 # them and the app's source, and runs as the image's unprivileged node user.
-FROM node:24.22.2-alpine AS deps
+FROM node:24.22.3-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --no-update-notifier
 
-FROM node:24.22.2-alpine
+FROM node:24.22.3-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
