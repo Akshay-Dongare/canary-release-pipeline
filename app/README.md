@@ -5,7 +5,8 @@ data held in memory.
 
 - `GET /coffees` lists the coffees, such as `{"id": 1, "name": "Latte", "price": 5}`.
 - `POST /order` with `{"coffeeId": 1, "quantity": 2}` places an order and answers 201 with its
-  `orderId` and `total`. An unknown or missing coffee ID answers 400.
+  `orderId` and `total`. An unknown or missing coffee ID answers 400, and so does a quantity that
+  is not a positive whole number.
 - `GET /orders` lists the orders placed since the process started.
 - `/` serves a page that lists the coffees and orders one per click.
 - `GET /metrics` answers Prometheus's scrapes (see Metrics below).
