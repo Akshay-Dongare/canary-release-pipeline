@@ -195,6 +195,13 @@ address in Docker's `DOCKER-USER` chain, and [`runners.yml`](../ansible/runners.
 the runners. The Discord webhook URL and the Grafana admin password are repository secrets,
 read only through the `secrets` context.
 
+The VMs are short-lived reservations by choice, not a persistent
+VM. Ansible keeps the infrastructure as code: one playbook provisions a fresh pair, and
+another registers its runners ([#20], [#21]), so a new pair is ready in minutes and no VM is ever
+configured or repaired by hand. Treating servers as replaceable is a core DevOps practice, and a
+short-lived pair exercises it on every reservation. The trade-off is that CI runs only while a
+pair is up.
+
 Dependabot opens weekly pull requests for the GitHub Actions, the Dockerfiles' base images, the
 compose stack images, the lint tools, and the app's packages, and CI checks each like any other
 change. The containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6 image, and the
@@ -217,7 +224,10 @@ With the real app:
   was under the 500 ms threshold, with none of 1,192 requests failing ([run][run-0.1.1-staging]).
   On production the gate read stable at 103,473 requests with a p95 of 5 ms and the canary at
   11,495 requests with a p95 of 239 ms, no errors on either, and rolled it back: 239 ms was
-  above the 31 ms allowed. It was never tagged ([run][run-0.1.1-canary]). The dashboard's p95
+  above the 31 ms allowed (stable's 5 ms plus 20%, plus 25 ms). The 239 ms is Prometheus's estimate
+  within the app's 100 to 250 ms histogram bucket; each request was about 100 ms slower. The run is
+  marked failed by design, since a rollback fails the job. It was never tagged
+  ([run][run-0.1.1-canary]). The dashboard's p95
   panel showed the canary at 240 ms beside stable's 5 ms until the rollback, and Discord
   received the canary job's rollback post. No alert fired, since 239 ms is below the 500 ms
   alert threshold: this regression is the kind only the gate is meant to catch.
@@ -228,13 +238,14 @@ With the real app:
 ## What changed from the proposal
 
 - **Runners:** CI runs on the self-hosted VM runners, since GitHub-hosted runners are disabled
-  for this repository ([#42]).
+  for this repository's own workflows ([#42]).
 - **No registry:** each VM builds the image from the release commit, since the organization's
   managed GitHub accounts cannot publish packages to their user namespace, which owns this repository
   ([#24]).
 - **Secrets:** only the Discord webhook URL and the Grafana admin password, since there is no
   registry token and `gh` fetches each runner registration token when it registers ([#22]).
-- **Versions:** `release/X.Y.Z` and `vX.Y.Z` instead of `x.y`, for full semantic versions.
+- **Versions:** `release/X.Y.Z` and `vX.Y.Z` instead of `x.y`, for full semantic versions, so each
+  fix gets its own patch version, as 0.1.2 did after 0.1.1.
 - **Release branches merge `main`:** each release reaches `main` as a merge commit `dev` never
   gets, so the release workflow stops a release branch that has not merged it ([#84], [#90]).
 - **First release:** a VM with no stable track gets the release as its only track, ungated,
@@ -245,8 +256,9 @@ With the real app:
   one-minute ratios is undefined after any quiet minute ([#57]).
 - **Firewall:** nginx's published port is restricted in `DOCKER-USER` instead of nftables
   `INPUT`, which Docker's published ports bypass ([#65]).
-- **Notifications:** Discord. Alertmanager posts its alerts there, and the canary job posts each
-  outcome itself, because a rollback like 0.1.1's fires no alert ([#75]).
+- **Notifications:** Discord. Alertmanager posts its alerts there, the canary job posts each
+  outcome, since a rollback like 0.1.1's fires no alert, and the release workflow posts each failed
+  staging run ([#75], [#100]).
 - **CI triggers:** also on pushes to `dev` and on pull requests into and pushes to `release/*`.
   The `release/*` push gives each release pull request its checks, since a pull request opened
   by the workflow's token starts no workflow ([#81], [#105]).
@@ -268,9 +280,12 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
   until each was fixed at its cause ([#102], [#105]).
 - GitHub refused every pull request Dependabot built for the lint image while it lived under
   `.github/`, and the 400 named no cause. Moving the image out of it was the experiment: the
-  next run opened its pull request ([#111], [#125]). That pull request moved Python to 3.15,
-  which ansible-lint cannot run on yet, so Python now waits at its minor version ([#130]).
+  next run opened its pull request ([#111], [#125], [#128]). That pull request proposed Python 3.15,
+  which ansible-lint could not run on at the time, so Python is held at its minor version ([#130],
+  [#131]).
 
+[#20]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/20
+[#21]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/21
 [#22]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/22
 [#24]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/24
 [#27]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/27
@@ -300,6 +315,7 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
 [#84]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/84
 [#86]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/86
 [#90]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/90
+[#100]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/100
 [#102]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/102
 [#105]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/105
 [#111]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/111
@@ -307,7 +323,9 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
 [#122]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/122
 [#123]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/123
 [#125]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/125
+[#128]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/128
 [#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
+[#131]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/131
 [run-0.0.4]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40218306442.md
 [run-0.0.6]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40221775518.md
 [run-0.1.0-prod]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622220349.md
