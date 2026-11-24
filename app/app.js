@@ -33,6 +33,11 @@ app.post('/order', (req, res) => {
 		return res.status(400).json({ error: 'Invalid coffee ID' });
 	}
 
+	// A missing, fractional, zero, or negative quantity would total NaN or a negative price.
+	if (!Number.isInteger(quantity) || quantity < 1) {
+		return res.status(400).json({ error: 'Invalid quantity' });
+	}
+
 	res.status(201).json(store.placeOrder(coffee, quantity));
 });
 
