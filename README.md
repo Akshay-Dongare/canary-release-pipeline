@@ -13,8 +13,8 @@ releases that Prometheus metrics promote or roll back.
 
 Documents:
 
-- [Final report](docs/final-report.md): the pipeline, the area of depth, the changes from the
-  proposal, and the results with links to their runs.
+- [Final report](docs/final-report.md): a summary, the area of depth and the commits behind it,
+  the pipeline, the changes from the proposal, and the results with links to their runs.
 - [Status report](status_report.md): progress against the proposal's pipeline figure, commits
   in the area of depth, blockers, and the modifications from the proposal.
 - [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).

@@ -7,7 +7,7 @@ Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 Team: Akshay Dongare, the team's one member. Area of depth: Robust Runtime
 Monitoring.
 
-## Overview
+## Summary of Project
 
 This project is a CI/CD pipeline for a coffee ordering app, a small Express API on
 port 3000 with `GET /coffees`, `POST /order`, and `GET /orders`. Every change goes through
@@ -22,6 +22,66 @@ release slowed by 100 ms passed staging, the canary gate rolled it back with no 
 the dashboard showed the slow canary, and its fix was promoted. The rollback's notice was the
 canary job's Discord post rather than an alert, since its p95 stayed under the alert threshold
 ([Results](#results)).
+
+## Area(s) of Depth
+
+Robust Runtime Monitoring is the team's one area of depth. It is owned by Akshay Dongare, who did all of it. Piece by piece:
+
+- **Instrumentation.** Added `/metrics` to the app: one request-duration histogram labelled by
+  method, route template, and status. Unmatched paths share one route label, and `/metrics` and
+  `/health` are answered before the timer starts, so scans and scrapes neither grow nor pollute
+  the series ([#27], [#116]).
+- **Metrics pipeline.** Set up Prometheus to scrape both tracks and take the track label from the
+  scrape target, so one image runs on either, and wrote the recording rules that compute request
+  rate, error ratio, and p95 latency per track for the dashboard and the alerts ([#43], [#45]).
+- **Metrics-gated canary.** Wrote and tested the script that reads raw counters over the whole
+  analysis window and decides each release: promote, roll back, or undecided, which the deploy
+  job treats as a rollback. It compares the canary with stable and with absolute ceilings ([#47],
+  [#48], [#57], [#58], [#31]).
+- **Dashboard and alerts.** Provisioned the Grafana dashboard as code to show both tracks side by
+  side, and wrote the three Prometheus alert rules that reach Discord through Alertmanager, with a
+  test alert that proves the route end to end ([#29], [#30], [#44], [#46], [#60]).
+
+The results are under [Results](#results): the gate rolled back a release slowed by 100 ms and
+promoted its fix, and drills on production before the coffee app arrived rolled a stand-in back on
+error ratio alone and on p95 alone.
+
+## Link(s) to Commits
+
+Every commit other than Dependabot's is by Akshay Dongare ([commits by Akshay-Dongare][commits]).
+These six build the area of depth, Robust Runtime Monitoring, in the order the data flows: the app
+measures each request, Prometheus aggregates it per track, the canary gate turns the numbers into
+a decision, and alert rules watch the running release.
+
+- [`98e2a66`][commit-metrics] "feat(app): record request durations and serve /metrics": one
+  request-duration histogram labelled by method, route template, and status. A request no route
+  handles is labelled `unmatched`, so random paths cannot grow the series count, and scrapes are
+  not counted ([#116]).
+- [`b82d874`][commit-rules] "feat(monitoring): add per-track recording rules": request rate, 5xx
+  rate, error ratio, and p95 latency per track, and a track with traffic but no errors reports 0
+  rather than no series. They feed the dashboard and the alert rules ([#45]).
+- [`590ae21`][commit-decide] "feat(canary): decide promotion from canary and stable metrics": the
+  gate rolls back when the canary's error ratio or p95 latency passes an absolute ceiling or a
+  margin over stable, when it served too little traffic to judge, or when its data is missing
+  ([#48]).
+- [`03b1736`][commit-query] "feat(canary): query prometheus and report the decision": the gate
+  queries Prometheus over the analysis window and writes each track's numbers and every rollback
+  reason to the job summary. An unreachable Prometheus leaves the canary undecided, and the
+  deploy job rolls back an undecided canary ([#48]).
+- [`c528b3e`][commit-raw] "fix(canary): judge the window from raw counters, weighted by
+  requests": averaging the one-minute ratios let a single quiet minute's 0/0 make the whole
+  window undefined, so the gate now takes each track's request and 5xx counts as increases over
+  the window, and p95 from the window's bucket rates ([#58]).
+- [`07f5f05`][commit-alerts] "feat(monitoring): alert on error ratio, p95 latency, and a down
+  stable target": a 5xx ratio above 5% for two minutes and an unreachable stable target for a
+  minute are critical, and p95 above 500 ms for five minutes is a warning ([#46]).
+
+The effort in the area of depth goes beyond these commits: the stack, the dashboard, and the
+Discord route, described under Runtime monitoring below, complete it. Before the coffee app
+arrived, drills on production with a stand-in that could fail or slow down on demand rolled the
+canary back on error ratio alone ([run][run-drill-5xx]) and on p95 alone, and promoted healthy
+releases ([#61], [#62], [#79], [#80]). With the app, the gate rolled back 0.1.1 on p95 and promoted
+0.1.2 ([#31], [#122], [#123]).
 
 ## The pipeline
 
@@ -135,6 +195,13 @@ address in Docker's `DOCKER-USER` chain, and [`runners.yml`](../ansible/runners.
 the runners. The Discord webhook URL and the Grafana admin password are repository secrets,
 read only through the `secrets` context.
 
+The VMs are short-lived reservations by choice, not a persistent
+VM. Ansible keeps the infrastructure as code: one playbook provisions a fresh pair, and
+another registers its runners ([#20], [#21]), so a new pair is ready in minutes and no VM is ever
+configured or repaired by hand. Treating servers as replaceable is a core DevOps practice, and a
+short-lived pair exercises it on every reservation. The trade-off is that CI runs only while a
+pair is up.
+
 Dependabot opens weekly pull requests for the GitHub Actions, the Dockerfiles' base images, the
 compose stack images, the lint tools, and the app's packages, and CI checks each like any other
 change. The containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6 image, and the
@@ -157,7 +224,10 @@ With the real app:
   was under the 500 ms threshold, with none of 1,192 requests failing ([run][run-0.1.1-staging]).
   On production the gate read stable at 103,473 requests with a p95 of 5 ms and the canary at
   11,495 requests with a p95 of 239 ms, no errors on either, and rolled it back: 239 ms was
-  above the 31 ms allowed. It was never tagged ([run][run-0.1.1-canary]). The dashboard's p95
+  above the 31 ms allowed (stable's 5 ms plus 20%, plus 25 ms). The 239 ms is Prometheus's estimate
+  within the app's 100 to 250 ms histogram bucket; each request was about 100 ms slower. The run is
+  marked failed by design, since a rollback fails the job. It was never tagged
+  ([run][run-0.1.1-canary]). The dashboard's p95
   panel showed the canary at 240 ms beside stable's 5 ms until the rollback, and Discord
   received the canary job's rollback post. No alert fired, since 239 ms is below the 500 ms
   alert threshold: this regression is the kind only the gate is meant to catch.
@@ -168,13 +238,14 @@ With the real app:
 ## What changed from the proposal
 
 - **Runners:** CI runs on the self-hosted VM runners, since GitHub-hosted runners are disabled
-  for this repository ([#42]).
+  for this repository's own workflows ([#42]).
 - **No registry:** each VM builds the image from the release commit, since the organization's
   managed GitHub accounts cannot publish packages to their user namespace, which owns this repository
   ([#24]).
 - **Secrets:** only the Discord webhook URL and the Grafana admin password, since there is no
   registry token and `gh` fetches each runner registration token when it registers ([#22]).
-- **Versions:** `release/X.Y.Z` and `vX.Y.Z` instead of `x.y`, for full semantic versions.
+- **Versions:** `release/X.Y.Z` and `vX.Y.Z` instead of `x.y`, for full semantic versions, so each
+  fix gets its own patch version, as 0.1.2 did after 0.1.1.
 - **Release branches merge `main`:** each release reaches `main` as a merge commit `dev` never
   gets, so the release workflow stops a release branch that has not merged it ([#84], [#90]).
 - **First release:** a VM with no stable track gets the release as its only track, ungated,
@@ -185,8 +256,9 @@ With the real app:
   one-minute ratios is undefined after any quiet minute ([#57]).
 - **Firewall:** nginx's published port is restricted in `DOCKER-USER` instead of nftables
   `INPUT`, which Docker's published ports bypass ([#65]).
-- **Notifications:** Discord. Alertmanager posts its alerts there, and the canary job posts each
-  outcome itself, because a rollback like 0.1.1's fires no alert ([#75]).
+- **Notifications:** Discord. Alertmanager posts its alerts there, the canary job posts each
+  outcome, since a rollback like 0.1.1's fires no alert, and the release workflow posts each failed
+  staging run ([#75], [#100]).
 - **CI triggers:** also on pushes to `dev` and on pull requests into and pushes to `release/*`.
   The `release/*` push gives each release pull request its checks, since a pull request opened
   by the workflow's token starts no workflow ([#81], [#105]).
@@ -208,28 +280,52 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
   until each was fixed at its cause ([#102], [#105]).
 - GitHub refused every pull request Dependabot built for the lint image while it lived under
   `.github/`, and the 400 named no cause. Moving the image out of it was the experiment: the
-  next run opened its pull request ([#111], [#125]). That pull request moved Python to 3.15,
-  which ansible-lint cannot run on yet, so Python now waits at its minor version ([#130]).
+  next run opened its pull request ([#111], [#125], [#128]). That pull request proposed Python 3.15,
+  which ansible-lint could not run on at the time, so Python is held at its minor version ([#130],
+  [#131]).
 
+[#20]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/20
+[#21]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/21
 [#22]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/22
 [#24]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/24
+[#27]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/27
+[#29]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/29
+[#30]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/30
+[#31]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/31
 [#42]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/42
+[#43]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/43
+[#44]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/44
 [#45]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/45
+[#46]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/46
+[#47]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/47
+[#48]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/48
 [#55]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/55
 [#57]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/57
+[#58]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/58
+[#60]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/60
+[#61]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/61
+[#62]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/62
 [#63]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/63
 [#65]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/65
 [#70]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/70
 [#75]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/75
+[#79]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/79
+[#80]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/80
 [#81]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/81
 [#84]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/84
 [#86]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/86
 [#90]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/90
+[#100]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/100
 [#102]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/102
 [#105]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/105
 [#111]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/111
+[#116]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/116
+[#122]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/122
+[#123]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/123
 [#125]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/125
+[#128]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/128
 [#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
+[#131]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/131
 [run-0.0.4]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40218306442.md
 [run-0.0.6]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40221775518.md
 [run-0.1.0-prod]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622220349.md
@@ -238,3 +334,11 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
 [run-0.1.1-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622619721.md
 [run-0.1.2-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [run-0.1.2-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40624571277.md
+[run-drill-5xx]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40038475088.md
+[commits]: https://github.com/Akshay-Dongare/canary-release-pipeline/commits/dev?author=Akshay-Dongare
+[commit-metrics]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/98e2a66bbd47e5c413e4448daf6436c5d1cd3739
+[commit-rules]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/b82d8740ba71c78df6e7b8ebb8b8d7feb28d611f
+[commit-decide]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/590ae213e9ddc64ec58e0a005657a58f031dec74
+[commit-query]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/03b1736f372616a1732fd090a5a1089a93a52599
+[commit-raw]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/c528b3e726642f81d927183820c65333bd21fe83
+[commit-alerts]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/07f5f0556a73631f29c91c2905d3b93b9e87ad54
