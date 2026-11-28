@@ -21,8 +21,18 @@ Documents:
 
 Code:
 
-- [`.github/`](.github/): the CI, release, canary, and stack workflows, the Dependabot config, and
-  the issue and pull request templates.
+- [`.github/`](.github/): the Dependabot config, the issue and pull request templates, and the
+  workflows in [`.github/workflows/`](.github/workflows/):
+  - [`ci.yml`](.github/workflows/ci.yml) lints, tests, and builds the app and the pipeline code on
+    every pull request into `dev` or `release/*`, and on every push to them.
+  - [`release.yml`](.github/workflows/release.yml) runs on every push to a `release/*` branch: it
+    builds the release, deploys it on staging, smoke-tests and load-tests it, and opens its pull
+    request into `main`. A dispatch on `dev` dry-runs the version.
+  - [`canary.yml`](.github/workflows/canary.yml) runs when a release merges into `main`: it starts
+    the release as a canary on production, gates it on Prometheus metrics, and promotes or rolls it
+    back. A dispatch deploys a release as the only track or runs a canary drill.
+  - [`stack.yml`](.github/workflows/stack.yml), dispatched by hand, deploys the monitoring stack to
+    staging, production, or both, and can send a test alert.
 - [`ansible/`](ansible/): the playbooks that configure the VMs and deploy to them.
 - [`app/`](app/): the coffee app the pipeline builds and deploys.
 - [`deploy/`](deploy/): the Docker Compose stack and the nginx config.
