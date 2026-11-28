@@ -146,8 +146,8 @@ listen for pull requests into `main`, where it would only record an empty failed
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally, then ESLint on the app in
-  `node:24.22.2-alpine` (see [`app/README.md`](app/README.md)).
-- **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.2-alpine`, then the
+  `node:24.22.3-alpine` (see [`app/README.md`](app/README.md)).
+- **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.3-alpine`, then the
   release version rules, the release script, notification,
   GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
   the canary gate unit tests, the test alert script
