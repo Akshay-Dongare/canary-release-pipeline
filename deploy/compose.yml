@@ -16,7 +16,7 @@ services:
     profiles: [canary]
 
   nginx:
-    image: nginx:1.31.0-alpine
+    image: nginx:1.31.9-alpine
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
@@ -29,7 +29,7 @@ services:
 
   # Monitoring publishes on loopback only; reach it through an SSH tunnel.
   prometheus:
-    image: prom/prometheus:v3.15.1
+    image: prom/prometheus:v3.16.0
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -43,7 +43,7 @@ services:
   # The webhook URL arrives in the environment and is written to a file only the container user
   # can read, which alertmanager.yml names in webhook_url_file.
   alertmanager:
-    image: prom/alertmanager:v0.34.1
+    image: prom/alertmanager:v0.35.1
     restart: unless-stopped
     environment:
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
@@ -59,7 +59,7 @@ services:
       - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
 
   grafana:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.2
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}

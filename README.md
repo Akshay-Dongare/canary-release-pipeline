@@ -9,12 +9,54 @@ releases that Prometheus metrics promote or roll back.
 
 - Akshay Dongare
 
+## Where things are
+
+Documents:
+
+- [Final report](docs/final-report.md): a summary, the area of depth and the commits behind it,
+  the pipeline, the changes from the proposal, and the results with links to their runs.
+- [Status report](status_report.md): progress against the proposal's pipeline figure, commits
+  in the area of depth, blockers, and the modifications from the proposal.
+- [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
+
+Code:
+
+- [`.github/`](.github/): the Dependabot config, the issue and pull request templates, and the
+  workflows in [`.github/workflows/`](.github/workflows/):
+  - [`ci.yml`](.github/workflows/ci.yml) lints, tests, and builds the app and the pipeline code on
+    every pull request into `dev` or `release/*`, and on every push to them.
+  - [`release.yml`](.github/workflows/release.yml) runs on every push to a `release/*` branch: it
+    builds the release, deploys it on staging, smoke-tests and load-tests it, and opens its pull
+    request into `main`. A dispatch on `dev` dry-runs the version.
+  - [`canary.yml`](.github/workflows/canary.yml) runs when a release merges into `main`: it starts
+    the release as a canary on production, gates it on Prometheus metrics, and promotes or rolls it
+    back. A dispatch deploys a release as the only track or runs a canary drill.
+  - [`stack.yml`](.github/workflows/stack.yml), dispatched by hand, deploys the monitoring stack to
+    staging, production, or both, and can send a test alert.
+- [`ansible/`](ansible/): the playbooks that configure the VMs and deploy to them.
+- [`app/`](app/): the coffee app the pipeline builds and deploys.
+- [`deploy/`](deploy/): the Docker Compose stack and the nginx config.
+- [`docs/`](docs/): the final report, the proposal, and the pipeline figures.
+- [`monitoring/`](monitoring/): the Prometheus, Alertmanager, and Grafana config.
+- [`scripts/`](scripts/): the canary gate and the scripts the workflows run.
+- [`tests/`](tests/): the pipeline's test suites.
+
+Process:
+
+- [Git workflow](#git-workflow) and [branch protection](#branch-protection): the rules every
+  change follows.
+- [Issues](https://github.com/Akshay-Dongare/canary-release-pipeline/issues?q=is%3Aissue),
+  [pull requests](https://github.com/Akshay-Dongare/canary-release-pipeline/pulls?q=is%3Apr),
+  and [milestones](https://github.com/Akshay-Dongare/canary-release-pipeline/milestones):
+  the record of each change.
+- [Workflow runs](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/README.md)
+  and [tags](https://github.com/Akshay-Dongare/canary-release-pipeline/tags): the
+  record of each release.
+
 ## Area of depth
 
 Robust runtime monitoring. Prometheus, Grafana, and Alertmanager measure every canary
-release, and the deploy job promotes or rolls back the canary from those metrics. The
-[project proposal](docs/proposal.md) has the full plan, and
-[`docs/proposal.pdf`](docs/proposal.pdf) is its PDF copy.
+release, and the deploy job promotes or rolls back the canary from those metrics.
 
 The monitoring configuration lives in [`monitoring/`](monitoring/). Its
 [README](monitoring/README.md) defines the metric contract the app must meet and the
@@ -26,8 +68,10 @@ that starts, promotes, and rolls back a canary.
 
 ![Pipeline design: CI, release and staging, production canary, and runtime monitoring](docs/pipeline.png)
 
-The source is [`docs/pipeline.drawio`](docs/pipeline.drawio). After editing it in draw.io,
-re-export the PNG with the diagram embedded:
+It shows the pipeline as built. The [proposal](docs/proposal.md) keeps its original design in
+[`docs/proposal-pipeline.png`](docs/proposal-pipeline.png). The source is
+[`docs/pipeline.drawio`](docs/pipeline.drawio). After editing it in draw.io, re-export the PNG
+with the diagram embedded:
 
 ```bash
 drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs/pipeline.png docs/pipeline.drawio
@@ -35,15 +79,25 @@ drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs
 
 ## Required pipeline elements
 
-- [x] GitHub Actions
-- [x] A linting step
-- [x] A testing step
-- [x] Secret management through GitHub
-- [x] An Ansible playbook to configure a staging / test environment
-- [x] Branch protection rules
-- [x] A release branch trigger
-- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics
-- [x] Deployment in a container
+- [x] GitHub Actions: the workflows in [`.github/workflows/`](.github/workflows/)
+- [x] A linting step: the `Lint` job in [`ci.yml`](.github/workflows/ci.yml)
+- [x] A testing step: the `Test` job in [`ci.yml`](.github/workflows/ci.yml), which runs the
+  suites in [`tests/`](tests/) and [`app/test/`](app/test/)
+- [x] Secret management through GitHub: `DISCORD_WEBHOOK_URL` and `GRAFANA_ADMIN_PASSWORD`, read
+  through the `secrets` context in [`stack.yml`](.github/workflows/stack.yml),
+  [`release.yml`](.github/workflows/release.yml), and
+  [`canary.yml`](.github/workflows/canary.yml)
+- [x] An Ansible playbook to configure a staging / test environment:
+  [`ansible/provision.yml`](ansible/provision.yml) and [`ansible/stack.yml`](ansible/stack.yml)
+- [x] Branch protection rules: on `main`, `dev`, and `release/*`, listed under
+  [Branch protection](#branch-protection)
+- [x] A release branch trigger: [`release.yml`](.github/workflows/release.yml) runs on every push
+  to `release/*`
+- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics,
+  in [`canary.yml`](.github/workflows/canary.yml), [`ansible/canary.yml`](ansible/canary.yml),
+  and [`scripts/canary_gate.py`](scripts/canary_gate.py)
+- [x] Deployment in a container: [`app/Dockerfile`](app/Dockerfile) and
+  [`deploy/compose.yml`](deploy/compose.yml)
 
 ## App
 
@@ -68,12 +122,19 @@ Its [README](app/README.md) covers the routes, the version holds, and where it c
 
 ## Infrastructure
 
-Two Linux VMs, staging and production, run the app. [`ansible/provision.yml`](ansible/provision.yml)
-configures both; [`ansible/README.md`](ansible/README.md) covers the steps for each reservation.
+Two Linux VMs, staging and production, run the app. Four Ansible playbooks manage them, and
+[`ansible/README.md`](ansible/README.md) covers the steps for each reservation:
+
+- [`provision.yml`](ansible/provision.yml) configures both VMs.
+- [`runners.yml`](ansible/runners.yml) registers the self-hosted runners.
+- [`stack.yml`](ansible/stack.yml) copies the nginx and monitoring config to a VM and starts
+  Prometheus, Alertmanager, and Grafana.
+- [`canary.yml`](ansible/canary.yml) deploys the app and shifts traffic between its stable and
+  canary tracks.
 
 GitHub-hosted runners are disabled for this repository, so every workflow runs on self-hosted
-runners on the two VMs, registered by [`ansible/runners.yml`](ansible/runners.yml) with the
-labels `vm` plus `staging` or `production`. Workflows run only while a reservation is up.
+runners on the two VMs, with the labels `vm` plus `staging` or `production`. Workflows run only
+while a reservation is up.
 
 ## Checks
 
@@ -85,8 +146,8 @@ listen for pull requests into `main`, where it would only record an empty failed
 
 - **Lint**: actionlint, ShellCheck on every tracked shell script, yamllint, and ansible-lint,
   each in a container pinned to the version used locally, then ESLint on the app in
-  `node:24.22.1-alpine` (see [`app/README.md`](app/README.md)).
-- **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.1-alpine`, then the
+  `node:24.22.3-alpine` (see [`app/README.md`](app/README.md)).
+- **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.3-alpine`, then the
   release version rules, the release script, notification,
   GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
   the canary gate unit tests, the test alert script
@@ -108,8 +169,9 @@ npm --prefix app ci && npm --prefix app test && tests/resolve-release-version.te
 
 Every version is pinned, and [Dependabot](.github/dependabot.yml) opens a weekly pull request
 into `dev` when a pin falls behind, one per ecosystem: the GitHub Actions, the three Dockerfiles'
-base images (the app's Node minus new majors), the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
-reads), the lint tools in `.github/lint/requirements.txt`, and the app's npm packages in
+base images (the app's Node minus new majors, and Python minus new minors, which wait for the lint
+tools to support them), the stack images in `deploy/compose.yml` (which `scripts/check-monitoring.sh` also
+reads), the lint tools in `scripts/ci/lint/requirements.txt`, and the app's npm packages in
 `app/package.json`, except chai's next major (see [`app/README.md`](app/README.md)). CI checks each one like any other
 change. Dependabot cannot read the lint containers `ci.yml` runs (actionlint, ShellCheck, and Node), the k6
 image in `scripts/release/drive-traffic.sh`, or the runner version in `ansible/runners.yml`,
@@ -141,6 +203,14 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - The CI workflow's `Lint`, `Test`, and `Build` jobs must pass, each reported by GitHub
   Actions, on a branch that is up to date with its base. CI runs on the VM runners, so a pull
   request can merge only while a reservation is up.
+
+The rules' settings page takes admin access. Anyone who can read the repository can see the
+required checks through the branch API, with `main` or a release branch such as `release/0.1.2`
+in place of `dev`:
+
+```bash
+gh api repos/Akshay-Dongare/canary-release-pipeline/branches/dev --jq .protection
+```
 
 ## Cutting a release
 

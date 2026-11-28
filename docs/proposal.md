@@ -41,10 +41,10 @@ rollback shows on the dashboard and as an alert.
 
 ## Initial pipeline design
 
-![Pipeline design: CI, release and staging, production canary, and runtime monitoring](pipeline.png)
+![Pipeline design: CI, release and staging, production canary, and runtime monitoring](proposal-pipeline.png)
 
 Drawn in draw.io. The source is
-[`docs/pipeline.drawio`](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/pipeline.drawio).
+[`docs/proposal-pipeline.drawio`](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal-pipeline.drawio).
 
 1. **CI.** Every pull request into `dev` runs lint, unit tests, and a container image build
    on a GitHub-hosted runner. Branch protection blocks the merge until they pass, and a
