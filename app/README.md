@@ -5,7 +5,8 @@ data held in memory.
 
 - `GET /coffees` lists the coffees, such as `{"id": 1, "name": "Latte", "price": 5}`.
 - `POST /order` with `{"coffeeId": 1, "quantity": 2}` places an order and answers 201 with its
-  `orderId` and `total`. An unknown or missing coffee ID answers 400.
+  `orderId` and `total`. An unknown or missing coffee ID answers 400, and so does a quantity that
+  is not a positive whole number.
 - `GET /orders` lists the orders placed since the process started.
 - `/` serves a page that lists the coffees and orders one per click.
 - `GET /metrics` answers Prometheus's scrapes (see Metrics below).
@@ -56,12 +57,12 @@ npm --prefix app run lint
 
 ESLint 10 reads [`eslint.config.js`](eslint.config.js): ESLint's recommended rules plus the
 recommended configs of eslint-plugin-security, eslint-plugin-no-unsanitized, and
-eslint-plugin-sonarjs. CI's Lint job runs the same command in `node:24.22.2-alpine`. The
+eslint-plugin-sonarjs. CI's Lint job runs the same command in `node:24.22.3-alpine`. The
 first setup's eslint-plugin-xss is dropped: its rules call context methods ESLint 10 removed.
 
 ## Image
 
-[`Dockerfile`](Dockerfile) builds in two stages on `node:24.22.2-alpine`: the first runs
+[`Dockerfile`](Dockerfile) builds in two stages on `node:24.22.3-alpine`: the first runs
 `npm ci --omit=dev` from the lockfile, and the second copies those packages and the app's
 source and runs `node app.js` as the image's `node` user (uid 1000). Its health check probes
 `GET /health` with BusyBox `wget` every 5 seconds; that route, like `/metrics`, answers before
