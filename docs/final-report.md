@@ -20,14 +20,15 @@ Alertmanager and the release jobs post to Discord.
 The pipeline met the proposal's success criterion with the real app, with one difference: a
 release slowed by 100 ms passed staging, the canary gate rolled it back with no manual step,
 the dashboard showed the slow canary, and its fix was promoted. The rollback's notice was the
-canary job's Discord post rather than an alert, since its p95 stayed under the alert threshold
-([Results](#results)).
+canary job's Discord post rather than an alert, since its p95 stayed under the alert threshold.
+The same path took a bug fix in the app to production as release 0.1.3, and rolled back a second
+slowed release, 0.1.4, before its revert was promoted ([Results](#results)).
 
 ## Area(s) of Depth
 
 Robust Runtime Monitoring is the team's one area of depth. It is owned by Akshay Dongare, who did all of it. Piece by piece:
 
-- **Instrumentation.** Added `/metrics` to the app: one request-duration histogram labelled by
+- **Instrumentation.** Added `/metrics` to the app: one request-duration histogram labeled by
   method, route template, and status. Unmatched paths share one route label, and `/metrics` and
   `/health` are answered before the timer starts, so scans and scrapes neither grow nor pollute
   the series ([#27], [#116]).
@@ -42,9 +43,9 @@ Robust Runtime Monitoring is the team's one area of depth. It is owned by Akshay
   side, and wrote the three Prometheus alert rules that reach Discord through Alertmanager, with a
   test alert that proves the route end to end ([#29], [#30], [#44], [#46], [#60]).
 
-The results are under [Results](#results): the gate rolled back a release slowed by 100 ms and
-promoted its fix, and drills on production before the coffee app arrived rolled a stand-in back on
-error ratio alone and on p95 alone.
+The results are under [Results](#results): the gate rolled back both releases slowed by 100 ms,
+0.1.1 and 0.1.4, and promoted their reverts and a bug fix in the app, 0.1.3. Before the coffee app
+arrived, drills on production rolled a stand-in back on error ratio alone and on p95 alone.
 
 ## Link(s) to Commits
 
@@ -54,8 +55,8 @@ measures each request, Prometheus aggregates it per track, the canary gate turns
 a decision, and alert rules watch the running release.
 
 - [`98e2a66`][commit-metrics] "feat(app): record request durations and serve /metrics": one
-  request-duration histogram labelled by method, route template, and status. A request no route
-  handles is labelled `unmatched`, so random paths cannot grow the series count, and scrapes are
+  request-duration histogram labeled by method, route template, and status. A request no route
+  handles is labeled `unmatched`, so random paths cannot grow the series count, and scrapes are
   not counted ([#116]).
 - [`b82d874`][commit-rules] "feat(monitoring): add per-track recording rules": request rate, 5xx
   rate, error ratio, and p95 latency per track, and a track with traffic but no errors reports 0
@@ -80,8 +81,8 @@ The effort in the area of depth goes beyond these commits: the stack, the dashbo
 Discord route, described under Runtime monitoring below, complete it. Before the coffee app
 arrived, drills on production with a stand-in that could fail or slow down on demand rolled the
 canary back on error ratio alone ([run][run-drill-5xx]) and on p95 alone, and promoted healthy
-releases ([#61], [#62], [#79], [#80]). With the app, the gate rolled back 0.1.1 on p95 and promoted
-0.1.2 ([#31], [#122], [#123]).
+releases ([#61], [#62], [#79], [#80]). With the app, the gate rolled back 0.1.1 and 0.1.4 on p95
+and promoted 0.1.2, 0.1.3, and 0.1.5 ([#31], [#122], [#123], [#165], [#166], [#167]).
 
 ## The pipeline
 
@@ -166,7 +167,7 @@ Each VM runs Prometheus, Grafana, and Alertmanager in containers beside the app,
 Ansible from configuration in [`monitoring/`](../monitoring/):
 
 - **Instrumentation.** The app serves `/metrics`: a request-duration histogram,
-  `http_request_duration_seconds`, labelled by method, route template, and status. Unmatched
+  `http_request_duration_seconds`, labeled by method, route template, and status. Unmatched
   paths share one route label, so a scan of random URLs cannot create unbounded series, and
   `/metrics` and `/health` are answered before the timer starts, so scrapes and health checks
   are never counted.
@@ -188,7 +189,7 @@ milliseconds that no alert would fire on.
 
 The two VMs are short-lived reservations on a shared VM host, reimaged between reservations, whose firewall admits
 only ports 22 and 3389. Each runs a self-hosted GitHub Actions runner that connects out to
-GitHub, labelled `staging` or `production`, so no inbound port is opened for deploys. From the
+GitHub, labeled `staging` or `production`, so no inbound port is opened for deploys. From the
 control node, [`provision.yml`](../ansible/provision.yml) installs Docker with Compose and
 buildx, creates the deploy user, and restricts nginx's published port 80 to the control node's
 address in Docker's `DOCKER-USER` chain, and [`runners.yml`](../ansible/runners.yml) registers
@@ -234,6 +235,23 @@ With the real app:
 - **0.1.2** reverted the delay. It passed staging with 183,930 requests, none failed
   ([run][run-0.1.2-staging]), and the gate promoted it with both tracks at a p95 of 5 ms. It was
   tagged `v0.1.2` ([run][run-0.1.2-canary]).
+- **0.1.3** brought the work merged into `dev` since 0.1.2 to production, including a bug fix in
+  the app. `POST /order` had accepted an order with no quantity and answered 201 with a null
+  total, and it now answers 400 `Invalid quantity` unless the quantity is a positive whole number
+  ([#161]). It passed staging with 161,380 requests, none failed, and a p95 of 1.23 ms
+  ([run][run-0.1.3-staging]). On production the gate read stable at 909,809 requests and the
+  canary at 101,128, both with no errors and a p95 of 5 ms, and promoted it. It was tagged
+  `v0.1.3` ([run][run-0.1.3-canary]).
+- **0.1.4** deliberately repeated 0.1.1's 100 ms delay. It passed staging with a p95 of 102 ms
+  and none of 1,184 requests failing ([run][run-0.1.4-staging]). On production the gate read
+  stable at 100,928 requests with a p95 of 5 ms and the canary at 11,215 requests with a p95 of
+  240 ms, no errors on either, and rolled it back, since 240 ms was above the 31 ms allowed.
+  Discord received the canary job's rollback post, and the release was never tagged
+  ([run][run-0.1.4-canary]).
+- **0.1.5** reverted the delay, so its files are the same as 0.1.3's. It passed staging with
+  159,732 requests, none failed, and a p95 of 1.16 ms ([run][run-0.1.5-staging]), and the gate
+  promoted it with stable at 932,675 requests and the canary at 103,653, both with no errors and
+  a p95 of 5 ms. It was tagged `v0.1.5` ([run][run-0.1.5-canary]).
 
 ## What changed from the proposal
 
@@ -326,6 +344,10 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
 [#128]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/128
 [#130]: https://github.com/Akshay-Dongare/canary-release-pipeline/issues/130
 [#131]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/131
+[#161]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/161
+[#165]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/165
+[#166]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/166
+[#167]: https://github.com/Akshay-Dongare/canary-release-pipeline/pull/167
 [run-0.0.4]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40218306442.md
 [run-0.0.6]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40221775518.md
 [run-0.1.0-prod]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622220349.md
@@ -334,6 +356,12 @@ Most of the work beyond the plan came from failures the tests or rehearsals foun
 [run-0.1.1-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40622619721.md
 [run-0.1.2-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [run-0.1.2-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40624571277.md
+[run-0.1.3-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/46201595195.md
+[run-0.1.3-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/46191981452.md
+[run-0.1.4-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/46203521136.md
+[run-0.1.4-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/46203096098.md
+[run-0.1.5-canary]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/46205540536.md
+[run-0.1.5-staging]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/46204752171.md
 [run-drill-5xx]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40038475088.md
 [commits]: https://github.com/Akshay-Dongare/canary-release-pipeline/commits/dev?author=Akshay-Dongare
 [commit-metrics]: https://github.com/Akshay-Dongare/canary-release-pipeline/commit/98e2a66bbd47e5c413e4448daf6436c5d1cd3739
