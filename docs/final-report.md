@@ -28,7 +28,7 @@ slowed release, 0.1.4, before its revert was promoted ([Results](#results)).
 
 Robust Runtime Monitoring is the team's one area of depth. It is owned by Akshay Dongare, who did all of it. Piece by piece:
 
-- **Instrumentation.** Added `/metrics` to the app: one request-duration histogram labelled by
+- **Instrumentation.** Added `/metrics` to the app: one request-duration histogram labeled by
   method, route template, and status. Unmatched paths share one route label, and `/metrics` and
   `/health` are answered before the timer starts, so scans and scrapes neither grow nor pollute
   the series ([#27], [#116]).
@@ -55,8 +55,8 @@ measures each request, Prometheus aggregates it per track, the canary gate turns
 a decision, and alert rules watch the running release.
 
 - [`98e2a66`][commit-metrics] "feat(app): record request durations and serve /metrics": one
-  request-duration histogram labelled by method, route template, and status. A request no route
-  handles is labelled `unmatched`, so random paths cannot grow the series count, and scrapes are
+  request-duration histogram labeled by method, route template, and status. A request no route
+  handles is labeled `unmatched`, so random paths cannot grow the series count, and scrapes are
   not counted ([#116]).
 - [`b82d874`][commit-rules] "feat(monitoring): add per-track recording rules": request rate, 5xx
   rate, error ratio, and p95 latency per track, and a track with traffic but no errors reports 0
@@ -167,7 +167,7 @@ Each VM runs Prometheus, Grafana, and Alertmanager in containers beside the app,
 Ansible from configuration in [`monitoring/`](../monitoring/):
 
 - **Instrumentation.** The app serves `/metrics`: a request-duration histogram,
-  `http_request_duration_seconds`, labelled by method, route template, and status. Unmatched
+  `http_request_duration_seconds`, labeled by method, route template, and status. Unmatched
   paths share one route label, so a scan of random URLs cannot create unbounded series, and
   `/metrics` and `/health` are answered before the timer starts, so scrapes and health checks
   are never counted.
@@ -189,7 +189,7 @@ milliseconds that no alert would fire on.
 
 The two VMs are short-lived reservations on a shared VM host, reimaged between reservations, whose firewall admits
 only ports 22 and 3389. Each runs a self-hosted GitHub Actions runner that connects out to
-GitHub, labelled `staging` or `production`, so no inbound port is opened for deploys. From the
+GitHub, labeled `staging` or `production`, so no inbound port is opened for deploys. From the
 control node, [`provision.yml`](../ansible/provision.yml) installs Docker with Compose and
 buildx, creates the deploy user, and restricts nginx's published port 80 to the control node's
 address in Docker's `DOCKER-USER` chain, and [`runners.yml`](../ansible/runners.yml) registers
