@@ -122,4 +122,5 @@ tests/canary-routing.test.sh
 It builds the stand-in app in [`tests/standin/`](../tests/standin/) as three versions and drives
 the playbook through a deploy, a 10% canary, a promotion, and a rollback, with four clients
 sending `GET /coffees` and `POST /order` throughout. It needs Docker and Ansible, and takes
-about two minutes.
+about two minutes. If a case fails and the playbook also failed, the case prints the last five
+lines of the playbook's log.

@@ -130,7 +130,7 @@ if play start -e image=coffee-standin:3.0.0 -e canary_weight=150; then
 elif grep -q "canary_weight" "$work/play.log"; then
   ok "out-of-range weight is refused with the reason"
 else
-  fail_case "out-of-range weight is refused" "no mention of canary_weight"
+  fail_case "out-of-range weight is refused" "no mention of canary_weight: $(tail -5 "$work/play.log")"
 fi
 
 if play promote-everything; then
@@ -138,7 +138,7 @@ if play promote-everything; then
 elif grep -q "canary_action" "$work/play.log"; then
   ok "unknown action is refused with the reason"
 else
-  fail_case "unknown action is refused" "no mention of canary_action"
+  fail_case "unknown action is refused" "no mention of canary_action: $(tail -5 "$work/play.log")"
 fi
 
 if [[ $failures -ne 0 ]]; then
