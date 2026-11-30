@@ -16,10 +16,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# CI is the only workflow that pull requests start, so it runs on GitHub's hosted runners, never
+# on the self-hosted runners of the two VMs, which the deploy workflows use.
 jobs:
   lint:
     name: Lint
-    runs-on: [self-hosted, vm]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -50,7 +52,7 @@ jobs:
   test:
     name: Test
     needs: lint
-    runs-on: [self-hosted, vm]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -98,7 +100,7 @@ jobs:
   build:
     name: Build
     needs: test
-    runs-on: [self-hosted, vm]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 

@@ -57,7 +57,7 @@ A second run reports `changed=0`.
 
 ## runners.yml
 
-GitHub-hosted runners are disabled for this repository, so every workflow runs on the VMs.
+CI runs on GitHub's hosted runners, and the release, canary, and stack workflows run on the VMs.
 [`runners.yml`](runners.yml) installs the GitHub Actions runner on each one:
 
 - The pinned runner release is checked against its published SHA-256 before it is unpacked.
@@ -70,7 +70,7 @@ GitHub-hosted runners are disabled for this repository, so every workflow runs o
 - `--replace` re-registers a reimaged VM under its old name. A re-run on a registered VM
   changes nothing.
 
-Workflows reach the runners only while a reservation is up.
+Those workflows reach the runners only while a reservation is up.
 
 ## stack.yml
 

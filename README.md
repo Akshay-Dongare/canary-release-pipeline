@@ -132,8 +132,8 @@ Two Linux VMs, staging and production, run the app. Four Ansible playbooks manag
 - [`canary.yml`](ansible/canary.yml) deploys the app and shifts traffic between its stable and
   canary tracks.
 
-GitHub-hosted runners are disabled for this repository, so every workflow runs on self-hosted
-runners on the two VMs, with the labels `vm` plus `staging` or `production`. Workflows run only
+CI runs on GitHub's hosted runners. The release, canary, and stack workflows run on self-hosted
+runners on the two VMs, with the labels `vm` plus `staging` or `production`, so they run only
 while a reservation is up.
 
 ## Checks
@@ -201,8 +201,8 @@ Branch protection rules cover `main`, `dev`, and `release/*`:
 - Force pushes and branch deletion are blocked.
 - The rules apply to administrators.
 - The CI workflow's `Lint`, `Test`, and `Build` jobs must pass, each reported by GitHub
-  Actions, on a branch that is up to date with its base. CI runs on the VM runners, so a pull
-  request can merge only while a reservation is up.
+  Actions, on a branch that is up to date with its base. CI runs on GitHub's hosted runners, so
+  these checks never wait for the VMs.
 
 The rules' settings page takes admin access. Anyone who can read the repository can see the
 required checks through the branch API, with `main` or a release branch such as `release/0.1.2`
