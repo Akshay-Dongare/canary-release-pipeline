@@ -1,9 +1,29 @@
-# Coffee App DevOps Pipeline
+# Canary Release Pipeline
+
+[![CI](https://github.com/Akshay-Dongare/canary-release-pipeline/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Akshay-Dongare/canary-release-pipeline/actions/workflows/ci.yml?query=branch%3Adev)
 
 A CI/CD pipeline for a coffee ordering app, a small REST service with tests,
 mocked data, and order tracking. GitHub Actions lints and tests every change, an Ansible
 playbook configures the staging environment, and the app ships as a container through canary
 releases that Prometheus metrics promote or roll back.
+
+## Results
+
+Two releases show both outcomes of the canary gate on production. In each, the canary took 10%
+of the traffic beside the stable track, and the gate compared the two tracks over a 5-minute
+window:
+
+- Release 0.1.3, which carried a bug fix in the app, passed CI and staging. On production its
+  canary answered 101,128 requests with no errors and a p95 latency of 5 ms, the same as
+  stable. So the gate promoted it, and the workflow tagged it `v0.1.3`
+  ([run record](docs/runs/46201595195.md)).
+- Release 0.1.4 made every request wait 100 ms on purpose. Staging passed it, since its p95 of
+  102 ms was under the 500 ms limit ([run record](docs/runs/46203096098.md)). On production its
+  canary's p95 was 240 ms, above the 31 ms that the gate allowed (stable's 5 ms, plus 20%, plus
+  25 ms). So the gate rolled it back on its own, with no tag
+  ([run record](docs/runs/46203521136.md)).
+
+To run the pipeline on two Linux VMs of your own, start with [Infrastructure](#infrastructure).
 
 ## Team
 
