@@ -25,7 +25,7 @@ window:
 
 To run the pipeline on two Linux VMs of your own, start with [Infrastructure](#infrastructure).
 
-## Team
+## Author
 
 - Akshay Dongare
 
@@ -33,10 +33,10 @@ To run the pipeline on two Linux VMs of your own, start with [Infrastructure](#i
 
 Documents:
 
-- [Final report](docs/final-report.md): a summary, the area of depth and the commits behind it,
-  the pipeline, the changes from the proposal, and the results with links to their runs.
+- [Final report](docs/final-report.md): a summary, the monitoring focus and the commits behind
+  it, the pipeline, the changes from the proposal, and the results with links to their runs.
 - [Status report](status_report.md): progress against the proposal's pipeline figure, commits
-  in the area of depth, blockers, and the modifications from the proposal.
+  for the monitoring focus, blockers, and the modifications from the proposal.
 - [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
 
 Code:
@@ -73,10 +73,10 @@ Process:
   and [tags](https://github.com/Akshay-Dongare/canary-release-pipeline/tags): the
   record of each release.
 
-## Area of depth
+## Focus: runtime monitoring
 
-Robust runtime monitoring. Prometheus, Grafana, and Alertmanager measure every canary
-release, and the deploy job promotes or rolls back the canary from those metrics.
+Prometheus, Grafana, and Alertmanager measure every canary release, and the deploy job
+promotes or rolls back the canary from those metrics.
 
 The monitoring configuration lives in [`monitoring/`](monitoring/). Its
 [README](monitoring/README.md) defines the metric contract the app must meet and the
@@ -97,26 +97,26 @@ with the diagram embedded:
 drawio --export --format png --scale 2 --border 20 --embed-diagram --output docs/pipeline.png docs/pipeline.drawio
 ```
 
-## Required pipeline elements
+## What the pipeline covers
 
-- [x] GitHub Actions: the workflows in [`.github/workflows/`](.github/workflows/)
-- [x] A linting step: the `Lint` job in [`ci.yml`](.github/workflows/ci.yml)
-- [x] A testing step: the `Test` job in [`ci.yml`](.github/workflows/ci.yml), which runs the
+- GitHub Actions: the workflows in [`.github/workflows/`](.github/workflows/)
+- A linting step: the `Lint` job in [`ci.yml`](.github/workflows/ci.yml)
+- A testing step: the `Test` job in [`ci.yml`](.github/workflows/ci.yml), which runs the
   suites in [`tests/`](tests/) and [`app/test/`](app/test/)
-- [x] Secret management through GitHub: `DISCORD_WEBHOOK_URL` and `GRAFANA_ADMIN_PASSWORD`, read
+- Secret management through GitHub: `DISCORD_WEBHOOK_URL` and `GRAFANA_ADMIN_PASSWORD`, read
   through the `secrets` context in [`stack.yml`](.github/workflows/stack.yml),
   [`release.yml`](.github/workflows/release.yml), and
   [`canary.yml`](.github/workflows/canary.yml)
-- [x] An Ansible playbook to configure a staging / test environment:
+- Ansible playbooks that configure the staging and production VMs:
   [`ansible/provision.yml`](ansible/provision.yml) and [`ansible/stack.yml`](ansible/stack.yml)
-- [x] Branch protection rules: on `main`, `dev`, and `release/*`, listed under
+- Branch protection rules: on `main`, `dev`, and `release/*`, listed under
   [Branch protection](#branch-protection)
-- [x] A release branch trigger: [`release.yml`](.github/workflows/release.yml) runs on every push
+- A release branch trigger: [`release.yml`](.github/workflows/release.yml) runs on every push
   to `release/*`
-- [x] A deployment strategy (canary releasing or "big flip"): canary releasing, gated on metrics,
-  in [`canary.yml`](.github/workflows/canary.yml), [`ansible/canary.yml`](ansible/canary.yml),
+- A deployment strategy: canary releasing, gated on metrics, in
+  [`canary.yml`](.github/workflows/canary.yml), [`ansible/canary.yml`](ansible/canary.yml),
   and [`scripts/canary_gate.py`](scripts/canary_gate.py)
-- [x] Deployment in a container: [`app/Dockerfile`](app/Dockerfile) and
+- Deployment in a container: [`app/Dockerfile`](app/Dockerfile) and
   [`deploy/compose.yml`](deploy/compose.yml)
 
 ## App
