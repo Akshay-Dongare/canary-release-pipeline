@@ -214,8 +214,8 @@ so those are bumped by hand.
 
 Branch protection rules cover `main`, `dev`, and `release/*`:
 
-- A pull request is required before merging. It needs no approving review, since the team
-  has one member.
+- A pull request is required before merging. It needs no approving review, because the project
+  has one author.
 - Conversations must be resolved before merging.
 - Force pushes and branch deletion are blocked.
 - The rules apply to administrators.
