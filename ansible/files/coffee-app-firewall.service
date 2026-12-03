@@ -1,0 +1,15 @@
+# Loads the app port rule each time Docker starts, and before it, since a reboot clears the rule.
+# ansible/provision.yml installs it and writes /etc/default/coffee-app-firewall.
+[Unit]
+Description=Let one outside address reach the app port
+After=nftables.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/default/coffee-app-firewall
+ExecStart=/usr/local/sbin/coffee-app-firewall ${APP_SOURCE} ${HTTP_PORT}
+
+[Install]
+WantedBy=docker.service

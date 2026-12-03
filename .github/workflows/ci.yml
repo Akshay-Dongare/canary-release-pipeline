@@ -84,6 +84,9 @@ jobs:
       - name: Test alert script
         run: scripts/ci/run-suite.sh "Test alert script" tests/send-test-alert.test.sh
 
+      - name: App port firewall script
+        run: scripts/ci/run-suite.sh "App port firewall script" tests/app-firewall.test.sh
+
       - name: Test suite runner
         run: scripts/ci/run-suite.sh "Test suite runner" tests/run-suite.test.sh
 

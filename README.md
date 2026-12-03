@@ -168,13 +168,12 @@ listen for pull requests into `main`, where it would only record an empty failed
   each in a container pinned to the version used locally, then ESLint on the app in
   `node:24.22.3-alpine` (see [`app/README.md`](app/README.md)).
 - **Test**, once Lint passes: the app's Jest tests first, in `node:24.22.3-alpine`, then the
-  release version rules, the release script, notification,
-  GitHub API, and smoke test script tests, the k6 traffic test against stand-in containers,
-  the canary gate unit tests, the test alert script
-  tests, the suite runner's tests, the monitoring config and rule tests, and the canary routing
-  test against stand-in containers. Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so
-  any failing test fails the run, and writes its pass and fail counts and output to the job
-  summary.
+  release version rules, the release script, notification, GitHub API, and smoke test script
+  tests, the k6 traffic test against stand-in containers, the canary gate unit tests, the test
+  alert script tests, the app port firewall script tests, the suite runner's tests, the
+  monitoring config and rule tests, and the canary routing test against stand-in containers.
+  Each suite runs through `scripts/ci/run-suite.sh`, which keeps its exit status, so any failing
+  test fails the run, and writes its pass and fail counts and output to the job summary.
 - **Build**, once Test passes: builds the app's image from [`app/Dockerfile`](app/Dockerfile)
   and checks it by running it: two stages, a non-root user, a health check that fails while
   nothing listens and passes once the app runs, and no dev packages or tests inside.

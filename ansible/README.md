@@ -38,22 +38,41 @@ reservation.
 
 [`provision.yml`](provision.yml) configures the staging and production VMs the same way:
 
-- Installs `docker.io`, `docker-compose-v2`, `docker-buildx`, `ansible-core`, `python3`, and
-  `curl`. Without buildx, `docker build` falls back to the deprecated legacy builder. nginx runs
-  as a container in the [compose stack](../deploy/README.md).
+- Installs `docker.io`, `docker-compose-v2`, `docker-buildx`, `nftables`, `ansible-core`,
+  `python3`, and `curl`. Without buildx, `docker build` falls back to the deprecated legacy
+  builder. nginx runs as a container in the [compose stack](../deploy/README.md).
 - Creates `gh-runner`, a local system user that may run Docker and owns `/opt/coffee`. The VM host
   resolves directory accounts through sssd, so a plain name such as `runner` can be a real person's
   user name. The hyphen rules that out, and the playbook refuses any deploy user that resolves
   from the directory instead of `/etc/passwd`.
-- Restricts the app port to one address, the control node's as the VM sees it, or
-  `-e app_allowed_source=<address>`. Docker DNATs a published port and routes it through
-  `FORWARD`, past the VM image's `INPUT` reject, so the rules go in Docker's `DOCKER-USER` chain: an
-  accept for that address above a drop for every other address on `eth*`. Both match only DNAT'd
-  connections (`ct status dnat`), so containers' outbound traffic and its replies pass. The
-  playbook rewrites both when either is missing or names another address. The VM host and Docker rebuild
-  these chains, so the playbook runs again for each reservation.
+- Lets one outside address reach the app port, as [The app port](#the-app-port) describes.
 
 A second run reports `changed=0`.
+
+### The app port
+
+The app port takes outside connections from one address only: the control node's, as the VM
+sees it, or `-e app_allowed_source=<address>`. It must be an IPv4 address, because the port
+listens on IPv4 only ([`deploy/compose.yml`](../deploy/compose.yml)).
+
+Docker DNATs a published port in `PREROUTING` and routes it through `FORWARD`, so an `INPUT`
+rule never sees that traffic. [`coffee-app-firewall.sh`](files/coffee-app-firewall.sh) loads an
+nftables table of its own, `coffee-app`, whose chain sees forwarded traffic just before Docker's
+chains do (`priority filter - 1`). A drop there is final. Its one rule drops each connection that
+Docker forwards to the app port (`ct status dnat`). Connections from the allowed address, and
+connections that arrive on Docker's bridges (`docker0`, `br-*`), pass, so containers and the
+app's replies still get through.
+
+The rule stays out of Docker's `DOCKER-USER` chain. Docker's iptables cannot read native nft
+rules in that chain. So after each Docker restart, Docker leaves its own accept rules above the
+chain, and every address gets in.
+
+A reboot clears the rule, so [`coffee-app-firewall.service`](files/coffee-app-firewall.service)
+loads it again whenever Docker starts. The service runs before Docker, so the port is never open
+while a container publishes it. Each run of the playbook checks the rule with
+`coffee-app-firewall --check` and restarts the service when the rule is missing or names another
+address. To see the rule, and how many connections it dropped, run
+`sudo nft list table ip coffee-app` on a VM.
 
 ## runners.yml
 

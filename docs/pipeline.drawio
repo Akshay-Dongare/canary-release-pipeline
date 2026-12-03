@@ -112,7 +112,7 @@
         <mxCell id="note1" value="&lt;b&gt;Branch protection&lt;/b&gt; on main, dev, release/*&lt;br&gt;pull request with Lint, Test, Build passing, no force push or deletion" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontColor=#1a1a1a;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;align=left;spacingLeft=14;" parent="1" vertex="1">
           <mxGeometry x="580" y="780" width="540" height="64" as="geometry" />
         </mxCell>
-        <mxCell id="note2" value="&lt;b&gt;Ansible control node&lt;/b&gt;&lt;br&gt;provisions both VMs, filters the app port in DOCKER-USER, registers runners" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontColor=#1a1a1a;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;align=left;spacingLeft=14;" parent="1" vertex="1">
+        <mxCell id="note2" value="&lt;b&gt;Ansible control node&lt;/b&gt;&lt;br&gt;provisions both VMs, filters the app port in nftables, registers runners" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontFamily=Helvetica;fontColor=#1a1a1a;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;align=left;spacingLeft=14;" parent="1" vertex="1">
           <mxGeometry x="1140" y="780" width="540" height="64" as="geometry" />
         </mxCell>
         <mxCell id="eA0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#4d4d4d;strokeWidth=1.5;fontSize=11;fontColor=#1a1a1a;labelBackgroundColor=#ffffff;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" edge="1" source="A0" target="A1">

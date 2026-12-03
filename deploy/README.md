@@ -4,7 +4,9 @@
 
 - `app-stable` serves every request outside a release.
 - `app-canary` runs only during a release, under the `canary` profile.
-- `nginx` listens on `HTTP_PORT` (80 by default) and splits requests between the tracks.
+- `nginx` listens on `HTTP_PORT` (80 by default), on IPv4 only, and splits requests between the
+  tracks. It takes outside connections from one address only (see
+  [The app port](../ansible/README.md#the-app-port)).
 - `prometheus`, `alertmanager`, and `grafana` watch both tracks, on loopback only. See
   [`monitoring/README.md`](../monitoring/README.md).
 
@@ -45,9 +47,11 @@ Three details keep the split exact and requests safe:
 
 ## Reaching the app
 
-nginx publishes port 80, which [`ansible/provision.yml`](../ansible/provision.yml) restricts to
-the control node in Docker's `DOCKER-USER` chain. The provider's network also drops port 80 from
-outside before it reaches a VM, so from outside the provider's network reach the app through an SSH tunnel:
+nginx publishes port 80, and [`ansible/provision.yml`](../ansible/provision.yml) lets one outside
+address reach it, the control node's by default (see
+[The app port](../ansible/README.md#the-app-port)). The provider's network also drops port 80
+from outside before it reaches a VM, so from outside the provider's network reach the app through
+an SSH tunnel:
 
 ```bash
 ssh -N -L 8080:127.0.0.1:80 <ssh-user>@<vm-address>

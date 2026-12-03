@@ -42,9 +42,9 @@
       changed_when: false
 
     # Without the buildx plugin, docker build falls back to the deprecated legacy builder.
-    - name: Install Docker, its Compose and buildx plugins, and Ansible
+    - name: Install Docker, its Compose and buildx plugins, nftables, and Ansible
       ansible.builtin.apt:
-        name: [docker.io, docker-compose-v2, docker-buildx, ansible-core, python3, curl]
+        name: [docker.io, docker-compose-v2, docker-buildx, nftables, ansible-core, python3, curl]
         state: present
         update_cache: true
         cache_valid_time: 3600
@@ -80,42 +80,51 @@
         group: "{{ deploy_user }}"
         mode: "0750"
 
-    - name: Read the firewall's INPUT chain
-      ansible.builtin.command: nft -a list chain ip filter INPUT
-      register: input_chain
+    # Docker routes a published port through FORWARD, past any INPUT rule, so the script's rule
+    # hooks forwarded traffic. The check refuses a bad address before the playbook records it.
+    - name: Install the app port firewall
+      ansible.builtin.copy:
+        src: coffee-app-firewall.sh
+        dest: /usr/local/sbin/coffee-app-firewall
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Check the app port rule
+      ansible.builtin.command:
+        argv: [/usr/local/sbin/coffee-app-firewall, --check, "{{ app_source }}", "{{ http_port }}"]
+      register: app_rule
+      check_mode: false
       changed_when: false
+      failed_when: app_rule.rc not in [0, 1]
 
-    # Docker routes a published port through FORWARD, so an INPUT rule never sees that traffic.
-    - name: Remove the unused app rule from INPUT
-      ansible.builtin.command: nft delete rule ip filter INPUT handle {{ item }}
-      loop: "{{ input_chain.stdout | regex_findall('comment \"coffee-app\" # handle (\\d+)') }}"
-      changed_when: true
+    - name: Record the allowed address and the app port for the boot service
+      ansible.builtin.copy:
+        dest: /etc/default/coffee-app-firewall
+        content: |
+          APP_SOURCE={{ app_source }}
+          HTTP_PORT={{ http_port }}
+        owner: root
+        group: root
+        mode: "0644"
 
-    - name: Read Docker's DOCKER-USER chain
-      ansible.builtin.command: nft -a list chain ip filter DOCKER-USER
-      register: docker_user
-      changed_when: false
+    # A reboot clears the rule, so the service loads it again each time Docker starts, first.
+    - name: Install the boot service that loads the rule before Docker starts
+      ansible.builtin.copy:
+        src: coffee-app-firewall.service
+        dest: /etc/systemd/system/coffee-app-firewall.service
+        owner: root
+        group: root
+        mode: "0644"
 
-    # Docker hands published-port traffic to DOCKER-USER first. ct status dnat matches only those
-    # connections, so containers' outbound traffic and its replies pass untouched.
-    - name: Rewrite the app port rules when they are missing or stale
-      when: >-
-        docker_user.stdout is not search('ip saddr ' ~ app_source ~ ' .*"coffee-app-allow"(.|\n)*"coffee-app-drop"')
-      block:
-        - name: Remove the old app port rules
-          ansible.builtin.command: nft delete rule ip filter DOCKER-USER handle {{ item }}
-          loop: "{{ docker_user.stdout | regex_findall('comment \"coffee-app-(?:allow|drop)\" # handle (\\d+)') }}"
-          changed_when: true
+    - name: Enable the boot service
+      ansible.builtin.systemd_service:
+        name: coffee-app-firewall
+        enabled: true
+        daemon_reload: true
 
-        - name: Drop outside connections to the app port
-          ansible.builtin.command: >-
-            nft insert rule ip filter DOCKER-USER iifname "eth*" ct status dnat
-            ct original proto-dst {{ http_port }} counter drop comment "coffee-app-drop"
-          changed_when: true
-
-        # Inserted after the drop, so it lands above it.
-        - name: Accept the allowed source on the app port
-          ansible.builtin.command: >-
-            nft insert rule ip filter DOCKER-USER iifname "eth*" ip saddr {{ app_source }}
-            ct status dnat ct original proto-dst {{ http_port }} counter accept comment "coffee-app-allow"
-          changed_when: true
+    - name: Load the app port rule when it is missing or stale
+      ansible.builtin.systemd_service:
+        name: coffee-app-firewall
+        state: restarted
+      when: app_rule.rc == 1
