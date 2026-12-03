@@ -71,9 +71,9 @@ $1" "$work/requests.jsonl"
 none_open='"GET /repos/octo/coffee/pulls": {"status": 200, "body": []}'
 created='"POST /repos/octo/coffee/pulls": {"status": 201, "body": {"number": 12, "html_url": "https://github.example/octo/coffee/pull/12"}}'
 assigned='"POST /repos/octo/coffee/issues/12/assignees": {"status": 201, "body": {}}'
-labelled='"POST /repos/octo/coffee/issues/12/labels": {"status": 200, "body": []}'
+labeled='"POST /repos/octo/coffee/issues/12/labels": {"status": 200, "body": []}'
 
-routes "{$none_open, $created, $assigned, $labelled}"
+routes "{$none_open, $created, $assigned, $labeled}"
 if api open-pr 0.1.0 >"$work/out" 2>&1 && grep -q "pull/12" "$work/out" && requests "
 assert all(q['auth'] == 'Bearer not-a-real-token' for q in r), r
 assert 'head=octo:release/0.1.0' in r[0]['path'] and 'base=main' in r[0]['path'], r[0]
@@ -83,7 +83,7 @@ assert 'https://github.example/runs/7' in p['body'], p
 assert 'as a canary' in p['body'] and 'as the only track' in p['body'] and 'v0.1.0' in p['body'], p
 assert json.loads(r[2]['body']) == {'assignees': ['octo']}, r[2]
 assert json.loads(r[3]['body']) == {'labels': ['deployment']}, r[3]"; then
-  ok "a release opens its pull request into main, assigned and labelled"
+  ok "a release opens its pull request into main, assigned and labeled"
 else
   fail_case "a release opens its pull request into main" "$(cat "$work/out")"
 fi
@@ -115,14 +115,14 @@ else
   fail_case "another refusal fails with GitHub's message" "$(cat "$work/out")"
 fi
 
-routes "{$none_open, $created, \"POST /repos/octo/coffee/issues/12/assignees\": {\"status\": 403, \"body\": {\"message\": \"Forbidden\"}}, $labelled}"
+routes "{$none_open, $created, \"POST /repos/octo/coffee/issues/12/assignees\": {\"status\": 403, \"body\": {\"message\": \"Forbidden\"}}, $labeled}"
 if api open-pr 0.1.0 >"$work/out" 2>&1 && grep -q "::warning::" "$work/out" && grep -q "pull/12" "$work/out"; then
   ok "a failed assignment warns but keeps the pull request"
 else
   fail_case "a failed assignment warns but keeps the pull request" "$(cat "$work/out")"
 fi
 
-routes "{$none_open, $created, $assigned, $labelled}"
+routes "{$none_open, $created, $assigned, $labeled}"
 if api open-pr 0.1 >"$work/out" 2>&1; then
   fail_case "a malformed version is refused" "exit 0"
 elif grep -q "MAJOR.MINOR.PATCH" "$work/out" && requests "assert r == [], r"; then
@@ -203,7 +203,7 @@ else
   fail_case "a malformed tag version is refused before any request" "$(cat "$work/out")"
 fi
 
-routes "{$none_open, $created, $assigned, $labelled}"
+routes "{$none_open, $created, $assigned, $labeled}"
 api open-pr 0.1.0 >"$work/out" 2>&1
 routes "{$none_open, \"POST /repos/octo/coffee/pulls\": {\"status\": 422, \"body\": {\"message\": \"Validation Failed\"}}}"
 api open-pr 0.1.0 >>"$work/out" 2>&1

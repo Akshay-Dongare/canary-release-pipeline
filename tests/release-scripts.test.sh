@@ -54,7 +54,7 @@ check "the app is built by default, tagged with the release version" 0 "image=co
   choose RELEASE_VERSION=2.0.0
 check "the app is built from app/" 0 "$root/app" \
   choose RELEASE_VERSION=2.0.0
-check "the app image is labelled with its version" 0 "org.opencontainers.image.version=2.0.0" \
+check "the app image is labeled with its version" 0 "org.opencontainers.image.version=2.0.0" \
   choose RELEASE_VERSION=2.0.0
 check "IMAGE_SOURCE=app builds the app" 0 "image=coffee-app:1.4.0" \
   choose RELEASE_VERSION=1.4.0 IMAGE_SOURCE=app
