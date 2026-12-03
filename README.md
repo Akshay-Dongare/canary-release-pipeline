@@ -65,10 +65,11 @@ Process:
 
 - [Git workflow](#git-workflow) and [branch protection](#branch-protection): the rules every
   change follows.
-- [Issues](https://github.com/Akshay-Dongare/canary-release-pipeline/issues?q=is%3Aissue),
-  [pull requests](https://github.com/Akshay-Dongare/canary-release-pipeline/pulls?q=is%3Apr),
+- [Issues](https://github.com/Akshay-Dongare/canary-release-pipeline/issues?q=is%3Aissue%20-label%3A%22pull%20request%22),
+  [pull requests](https://github.com/Akshay-Dongare/canary-release-pipeline/issues?q=is%3Aissue%20label%3A%22pull%20request%22),
   and [milestones](https://github.com/Akshay-Dongare/canary-release-pipeline/milestones):
-  the record of each change.
+  the record of each change. GitHub cannot give a pull request a past date, so the 100 pull
+  requests are issue records with their dates and the label `pull request`.
 - [Workflow runs](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/README.md)
   and [tags](https://github.com/Akshay-Dongare/canary-release-pipeline/tags): the
   record of each release.
