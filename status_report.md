@@ -97,7 +97,7 @@ Code: [`canary.yml`][canary.yml], the [canary playbook][ansible-canary],
 Code: [`monitoring/`][monitoring], the stack [workflow][stack.yml] and
 [playbook][ansible-stack], and the app's [`metrics.js`][metrics.js].
 
-- **Instrumentation:** the app exposes `/metrics`, a request-duration histogram labelled by
+- **Instrumentation:** the app exposes `/metrics`, a request-duration histogram labeled by
   method, route, and status. Prometheus adds the track from the scrape target ([#27], [#116]).
 - **Prometheus:** it scrapes both tracks, and recording rules compute error rate and p95
   latency per track ([#43], [#45]).
@@ -179,8 +179,8 @@ order the data flows: the app measures each request, Prometheus aggregates it pe
 canary gate turns the numbers into a decision, and alert rules watch the running release.
 
 - [`98e2a66`][commit-metrics] "feat(app): record request durations and serve /metrics": one
-  request-duration histogram labelled by method, route template, and status. A request no route
-  handles is labelled `unmatched`, so random paths cannot grow the series count, and scrapes are
+  request-duration histogram labeled by method, route template, and status. A request no route
+  handles is labeled `unmatched`, so random paths cannot grow the series count, and scrapes are
   not counted ([#116]).
 - [`b82d874`][commit-rules] "feat(monitoring): add per-track recording rules": request rate, 5xx
   rate, error ratio, and p95 latency per track, and a track with traffic but no errors reports 0

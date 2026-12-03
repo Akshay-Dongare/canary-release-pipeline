@@ -8,7 +8,7 @@ release.
 
 The app exposes `/metrics` on port 3000 in the Prometheus text format, with one histogram:
 
-- `http_request_duration_seconds`, labelled `method`, `route`, and `status`, with the
+- `http_request_duration_seconds`, labeled `method`, `route`, and `status`, with the
   Prometheus client default buckets: 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5,
   and 10 seconds.
 
@@ -20,7 +20,7 @@ The app does not know which track it runs as. Prometheus adds `track="stable"` o
 `track="canary"` from the scrape target.
 
 [`app/metrics.js`](../app/metrics.js) implements the contract for the coffee app. A request no
-route handles is labelled `route="unmatched"`, as the stand-in does, and scrapes of `/metrics`
+route handles is labeled `route="unmatched"`, as the stand-in does, and scrapes of `/metrics`
 are not counted.
 
 ## Scrape config

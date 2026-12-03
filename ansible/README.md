@@ -98,7 +98,7 @@ CI runs on GitHub's hosted runners, and the release, canary, and stack workflows
 [`runners.yml`](runners.yml) installs the GitHub Actions runner on each one:
 
 - The pinned runner release is checked against its published SHA-256 before it is unpacked.
-- The runner runs as `gh-runner` under systemd, labelled `staging` or `production` plus `vm`,
+- The runner runs as `gh-runner` under systemd, labeled `staging` or `production` plus `vm`,
   on top of GitHub's `self-hosted`, `Linux`, and `X64`.
 - The one-hour registration token comes from the control node's `gh` inside the run, with
   logging off, so it never appears in output. Logging off also hides `gh`'s errors, so the

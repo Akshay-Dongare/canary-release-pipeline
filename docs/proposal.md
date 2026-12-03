@@ -22,7 +22,7 @@ Production releases go out as canaries, and runtime metrics decide whether each 
 promoted or rolled back.
 
 - **Instrumentation.** The app exposes a Prometheus `/metrics` endpoint with request counts
-  and latency histograms, labelled by route, status code, and deployment track (`stable` or
+  and latency histograms, labeled by route, status code, and deployment track (`stable` or
   `canary`).
 - **Monitoring stack.** Prometheus, Grafana, and Alertmanager run as containers beside the app
   on both VMs. Ansible deploys them, and their configuration is versioned in this repository:

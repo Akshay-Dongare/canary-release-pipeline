@@ -18,7 +18,7 @@ Nothing persists, so the stable and canary tracks each keep their own orders.
 
 [`metrics.js`](metrics.js) meets the contract in
 [`monitoring/README.md`](../monitoring/README.md): one `http_request_duration_seconds`
-histogram, labelled `method`, `route`, and `status`, with the client's default buckets. `route` is
+histogram, labeled `method`, `route`, and `status`, with the client's default buckets. `route` is
 the route template, so `GET /coffees?size=large` counts as `/coffees`, and a request no route
 handles, a static file or a 404, counts as `unmatched`. `/metrics` answers before the timer
 starts, so scrapes are not counted. The app never learns its track; Prometheus adds it from
