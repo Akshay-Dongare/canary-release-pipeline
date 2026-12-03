@@ -1,14 +1,14 @@
 # Project Proposal: Coffee App DevOps Pipeline
 
-A DevOps project, Fall 2026
+This proposal records the plan as of October 23, 2026, before the build. The
+[README](https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/README.md) describes
+the pipeline as it runs now.
 
 Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 
-## Team
+## Author
 
-- Akshay Dongare: area of depth, Robust Runtime Monitoring
-
-The team has one member, who owns the project's one area of depth.
+Akshay Dongare owns the whole project and its focus, runtime monitoring.
 
 ## Application
 
@@ -16,7 +16,7 @@ The pipeline builds, tests, and deploys a small coffee ordering app: a REST API
 with tests, mocked data, and order tracking, served on port 3000. The app's source arrives on
 October 26, and the lint and test tools are pinned to its stack then.
 
-## Area of depth: Robust Runtime Monitoring
+## Focus: runtime monitoring
 
 Production releases go out as canaries, and runtime metrics decide whether each canary is
 promoted or rolled back.
@@ -67,14 +67,14 @@ a self-hosted runner that connects out to GitHub, and deploy jobs run there with
 port opened. The Ansible control node bootstraps both VMs over SSH: it installs Docker, opens
 the app ports in nftables, and registers the runners.
 
-## Required elements
+## What the pipeline covers
 
 - **GitHub Actions:** CI, release, and deploy workflows.
 - **A linting step** and **a testing step:** the CI workflow, on every pull request.
 - **Secret management through GitHub:** the registry token, runner registration token,
   webhook URL, and Grafana admin password are GitHub secrets.
-- **An Ansible playbook to configure a staging / test environment:** the same playbook
-  configures production.
+- **An Ansible playbook that configures the staging VM:** the same playbook configures
+  production.
 - **Branch protection rules:** `main`, `dev`, and `release/*` require a pull request and block
   force pushes and deletion. CI checks become required once the CI workflow exists.
 - **A release branch trigger:** the release workflow runs on push to `release/*`.

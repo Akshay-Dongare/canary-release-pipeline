@@ -36,7 +36,7 @@ Documents:
 - [Final report](docs/final-report.md): a summary, the monitoring focus and the commits behind
   it, the pipeline, the changes from the proposal, and the results with links to their runs.
 - [Status report](status_report.md): progress against the proposal's pipeline figure, commits
-  for the monitoring focus, blockers, and the modifications from the proposal.
+  for the monitoring focus, blockers, and the changes from the proposal.
 - [Proposal](docs/proposal.md), with a PDF copy in [`docs/proposal.pdf`](docs/proposal.pdf).
 
 Code:

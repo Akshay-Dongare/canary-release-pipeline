@@ -1,33 +1,34 @@
 # Status Report: Coffee App DevOps Pipeline
 
-A DevOps project, Fall 2026
+Author: Akshay Dongare. Focus: runtime monitoring.
+
+This report records the project as of November 17, 2026. The [README] describes the pipeline as
+it runs now.
 
 Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 
-Team: Akshay Dongare, the team's one member. Status on November 17, 2026.
-
-- **[Statement on Progress](#statement-on-progress):** every box in the proposal's pipeline figure
-  is built, some differently, and the pipeline runs end to end with the coffee app. The
-  demo video and the final report remain.
-- **[Link(s) to Commits](#links-to-commits):** six commits that build the area of depth, from the
-  app's metrics to the canary gate's decision and the alert rules.
+- **[Progress](#progress):** every box in the proposal's pipeline figure is built, some
+  differently, and the pipeline runs end to end with the coffee app. The demo video and the final
+  report remain.
+- **[Commits](#commits):** six commits that build runtime monitoring, from the app's metrics to
+  the canary gate's decision and the alert rules.
 - **[Blockers](#blockers):** none. The VMs are temporary reservations by choice, rebuilt from
   Ansible playbooks whenever one ends, instead of a persistent VM.
-- **[Project Modifications](#project-modifications):** eleven changes to the design, each with its
-  reason. The area of depth is unchanged.
+- **[Changes from the proposal](#changes-from-the-proposal):** eleven changes to the design, each
+  with its reason. The focus, runtime monitoring, is unchanged.
 
-## Statement on Progress
+## Progress
 
 ![The proposal's pipeline figure: CI, release and staging, production canary, and runtime monitoring](docs/proposal-pipeline.png)
 
-As shown in our deployment pipeline figure, from the [proposal], a pull request into `dev` is
+As the pipeline figure from the [proposal] shows, a pull request into `dev` is
 linted, tested, and has its container image built and checked. Pushing a `release/X.Y.Z` branch
 deploys it to the staging VM, then smoke-tests and load-tests it. Merging its pull request into
 `main` starts a canary on the production VM, and Prometheus metrics decide whether the canary is
 promoted or rolled back. Every box in the figure's four columns and the three along its bottom is
 built, and the pipeline runs end to end with the coffee app. Where a box was built
-differently, [Project Modifications](#project-modifications) gives the change and its reason. What
-remains is the demo video and the final report.
+differently, [Changes from the proposal](#changes-from-the-proposal) gives the change and its
+reason. What remains is the demo video and the final report.
 
 The proposal's success criterion is met, with one difference. Release 0.1.1, slowed by 100 ms
 on purpose, passed staging, and the canary gate rolled it back with no manual step: its p95
@@ -39,7 +40,7 @@ beside stable's 5 ms until the rollback. The one difference is the notice: the c
 Discord post rather than an Alertmanager alert, since 239 ms is below the 500 ms alert threshold.
 0.1.1's revert, 0.1.2, was promoted and tagged `v0.1.2` ([run][run-0.1.2]).
 
-Akshay Dongare, the team's one member, did all of this. The evidence is the
+Akshay Dongare did all of this. The evidence is the
 [commit history][commits], the issues and pull requests linked from each item, and the code
 linked from each column. The sections below follow the figure from left to right.
 
@@ -91,7 +92,7 @@ Code: [`canary.yml`][canary.yml], the [canary playbook][ansible-canary],
   annotation names the decision and points to the job summary, which lists the reasons ([#75],
   [#76], [#68], [#69]).
 
-### Runtime Monitoring · Area of Depth: done
+### Runtime Monitoring · Focus: done
 
 Code: [`monitoring/`][monitoring], the stack [workflow][stack.yml] and
 [playbook][ansible-stack], and the app's [`metrics.js`][metrics.js].
@@ -168,12 +169,12 @@ The [tags] mark each release that reached production.
   the Discord notice.
 - **The final report** ([#34]): drafted and merged ([#136]), with the pipeline figure redrawn to
   show the pipeline as built ([#126]). After the recording it gets links to the demo's runs, and
-  it is due November 30.
+  the plan is to finish it by November 30.
 
-## Link(s) to Commits
+## Commits
 
 Every commit other than Dependabot's is by Akshay Dongare ([commits by Akshay-Dongare][commits]).
-These six build the area of depth, Robust Runtime Monitoring, in the
+These six build the project's focus, runtime monitoring, in the
 order the data flows: the app measures each request, Prometheus aggregates it per track, the
 canary gate turns the numbers into a decision, and alert rules watch the running release.
 
@@ -200,7 +201,7 @@ canary gate turns the numbers into a decision, and alert rules watch the running
   stable target": a 5xx ratio above 5% for two minutes and an unreachable stable target for a
   minute are critical, and p95 above 500 ms for five minutes is a warning ([#46]).
 
-The effort in the area of depth goes beyond these commits: the stack, the dashboard, and the
+The effort in runtime monitoring goes beyond these commits: the stack, the dashboard, and the
 Discord route under Runtime Monitoring above complete it. Before the coffee app arrived, drills
 on production with a stand-in that could fail or slow down on demand rolled the canary back on
 error ratio alone ([run][run-drill-5xx]) and on p95 alone, and promoted healthy releases ([#61],
@@ -220,13 +221,13 @@ replaceable is a core DevOps practice, and short-lived machines put it to the te
 reservation. The trade-off is that CI runs only while a pair is up, so a pull request opened
 between reservations waits for the next one for its checks.
 
-Two constraints were worked around, and Project Modifications covers them:
-GitHub-hosted runners are disabled for this repository's own workflows ([#42]), and the
+Two constraints were worked around, and [Changes from the proposal](#changes-from-the-proposal)
+covers them: GitHub-hosted runners are disabled for this repository's own workflows ([#42]), and the
 organization's managed GitHub accounts cannot publish packages to their user namespace ([#24]).
 
-## Project Modifications
+## Changes from the proposal
 
-The area of depth is unchanged: Robust Runtime Monitoring. The design changed in the eleven
+The focus is unchanged: runtime monitoring. The design changed in the eleven
 places below, each for a reason, and the final report explains each. The figure is the
 proposal's, updated to show the pipeline as built ([#126]).
 
@@ -416,6 +417,7 @@ proposal's, updated to show the pipeline as built ([#126]).
 [run-0.1.1]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40623031097.md
 [run-0.1.2]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40626006711.md
 [run-drill-5xx]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/runs/40038475088.md
+[README]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/README.md
 [proposal]: https://github.com/Akshay-Dongare/canary-release-pipeline/blob/dev/docs/proposal.md
 [commits]: https://github.com/Akshay-Dongare/canary-release-pipeline/commits/dev?author=Akshay-Dongare
 [tags]: https://github.com/Akshay-Dongare/canary-release-pipeline/tags

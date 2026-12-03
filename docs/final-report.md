@@ -1,13 +1,13 @@
 # Final Report: Coffee App DevOps Pipeline
 
-A DevOps project, Fall 2026
+Author: Akshay Dongare. Focus: runtime monitoring.
+
+This report records the project as of November 28, 2026. The [README](../README.md) describes
+the pipeline as it runs now.
 
 Repository: <https://github.com/Akshay-Dongare/canary-release-pipeline>
 
-Team: Akshay Dongare, the team's one member. Area of depth: Robust Runtime
-Monitoring.
-
-## Summary of Project
+## Summary
 
 This project is a CI/CD pipeline for a coffee ordering app, a small Express API on
 port 3000 with `GET /coffees`, `POST /order`, and `GET /orders`. Every change goes through
@@ -24,9 +24,9 @@ canary job's Discord post rather than an alert, since its p95 stayed under the a
 The same path took a bug fix in the app to production as release 0.1.3, and rolled back a second
 slowed release, 0.1.4, before its revert was promoted ([Results](#results)).
 
-## Area(s) of Depth
+## Focus: runtime monitoring
 
-Robust Runtime Monitoring is the team's one area of depth. It is owned by Akshay Dongare, who did all of it. Piece by piece:
+Runtime monitoring is the project's one focus. Akshay Dongare did all of it. Piece by piece:
 
 - **Instrumentation.** Added `/metrics` to the app: one request-duration histogram labeled by
   method, route template, and status. Unmatched paths share one route label, and `/metrics` and
@@ -47,10 +47,10 @@ The results are under [Results](#results): the gate rolled back both releases sl
 0.1.1 and 0.1.4, and promoted their reverts and a bug fix in the app, 0.1.3. Before the coffee app
 arrived, drills on production rolled a stand-in back on error ratio alone and on p95 alone.
 
-## Link(s) to Commits
+## Commits
 
 Every commit other than Dependabot's is by Akshay Dongare ([commits by Akshay-Dongare][commits]).
-These six build the area of depth, Robust Runtime Monitoring, in the order the data flows: the app
+These six build the project's focus, runtime monitoring, in the order the data flows: the app
 measures each request, Prometheus aggregates it per track, the canary gate turns the numbers into
 a decision, and alert rules watch the running release.
 
@@ -77,7 +77,7 @@ a decision, and alert rules watch the running release.
   stable target": a 5xx ratio above 5% for two minutes and an unreachable stable target for a
   minute are critical, and p95 above 500 ms for five minutes is a warning ([#46]).
 
-The effort in the area of depth goes beyond these commits: the stack, the dashboard, and the
+The effort in runtime monitoring goes beyond these commits: the stack, the dashboard, and the
 Discord route, described under Runtime monitoring below, complete it. Before the coffee app
 arrived, drills on production with a stand-in that could fail or slow down on demand rolled the
 canary back on error ratio alone ([run][run-drill-5xx]) and on p95 alone, and promoted healthy
@@ -161,7 +161,7 @@ without a decision. The outcome and the gate's reasons go to the job summary and
 and only a release that reached production is tagged `vX.Y.Z`. The first release on an empty
 VM has nothing to compare against, so it deploys as the only track.
 
-### Runtime monitoring, the area of depth
+### Runtime monitoring, the focus
 
 Each VM runs Prometheus, Grafana, and Alertmanager in containers beside the app, deployed by
 Ansible from configuration in [`monitoring/`](../monitoring/):
