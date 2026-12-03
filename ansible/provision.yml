@@ -1,6 +1,6 @@
 ---
-# Configures the staging and production VMs from the control node. The VM host grants the reserving
-# user passwordless sudo; elsewhere, add --ask-become-pass.
+# Configures the staging and production VMs from the control node. Add --ask-become-pass when sudo
+# on the VMs asks for a password.
 - name: Provision the staging and production VMs
   hosts: vms
   become: true
@@ -24,7 +24,8 @@
         src: /etc/passwd
       register: local_passwd
 
-    # The VM host resolves directory accounts through sssd; never hand one of those to the pipeline.
+    # A host that resolves directory accounts, through sssd for example, can know a real person by
+    # this name. Never hand such an account to the pipeline.
     - name: Refuse a deploy user that belongs to the user directory
       ansible.builtin.assert:
         that: >-

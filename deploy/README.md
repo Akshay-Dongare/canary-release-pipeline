@@ -49,9 +49,9 @@ Three details keep the split exact and requests safe:
 
 nginx publishes port 80, and [`ansible/provision.yml`](../ansible/provision.yml) lets one outside
 address reach it, the control node's by default (see
-[The app port](../ansible/README.md#the-app-port)). The provider's network also drops port 80
-from outside before it reaches a VM, so from outside the provider's network reach the app through
-an SSH tunnel:
+[The app port](../ansible/README.md#the-app-port)). From that address, open
+`http://<vm-address>/coffees`. From any other computer, or when a cloud firewall blocks port 80,
+reach the app through an SSH tunnel:
 
 ```bash
 ssh -N -L 8080:127.0.0.1:80 <ssh-user>@<vm-address>
@@ -77,7 +77,7 @@ staging or production runner:
 
 Merging a release's pull request into `main` starts it on production with the defaults. It finds
 the `release/X.Y.Z` branch the push merged and releases that version as a canary, or as the only
-track when production has no stable track yet, as on a fresh reservation. A release that
+track when production has no stable track yet, as on a new VM. A release that
 reaches production tags the merge commit `vX.Y.Z`; a rolled-back one is never tagged. The image
 is the app, built from that commit's `app/` as `coffee-app:X.Y.Z`.
 

@@ -3,36 +3,54 @@
 Playbooks for the VMs. Run them from the repository root, where
 [`ansible.cfg`](../ansible.cfg) points at the local inventory and the SSH settings.
 
-## Each reservation
+## Set up the two VMs
 
-VM reservations get new addresses and host keys every time, so these steps repeat per
-reservation.
+The playbooks expect two Ubuntu 24.04 VMs on x86-64, one for staging and one for production.
+You reach each VM over SSH as a user that can use sudo. The control node is the computer that
+runs the playbooks. It needs Ansible, SSH, and the GitHub CLI, `gh`.
 
 1. Copy [`inventory.example.ini`](inventory.example.ini) to `ansible/inventory.ini`, which git
-   ignores, and fill in the staging and production addresses and your SSH user name.
-2. Open one SSH session per VM. Ansible reuses it for 10 hours, so the login password is typed
-   once per VM. Type it within two minutes; the VM drops a login that waits longer.
+   ignores. Fill in the address of each VM and your SSH user name.
+2. If the VMs ask for a login password, open one SSH session per VM first. Ansible reuses it,
+   so you type each password once.
 
    ```bash
    mkdir -p ~/.cache/coffee-pipeline && ssh -fNM -o ControlPersist=10h -o ServerAliveInterval=60 -o ControlPath=~/.cache/coffee-pipeline/cm-%C -o UserKnownHostsFile=~/.cache/coffee-pipeline/known_hosts -o StrictHostKeyChecking=accept-new <ssh-user>@<vm-address>
    ```
 
-   The keepalive every 60 seconds stops the network dropping the idle session; without it, one
-   died four hours in. Host keys go to `~/.cache/coffee-pipeline/known_hosts`, never `~/.ssh/known_hosts`.
-   Delete it when a new reservation reuses an address with a new key.
-3. Provision both VMs:
+3. Provision both VMs. If sudo on the VMs asks for a password, add `--ask-become-pass`.
 
    ```bash
    ansible-playbook ansible/provision.yml
    ```
 
-   The VM host gives the reserving user passwordless sudo. Elsewhere, add `--ask-become-pass`.
-4. Register the GitHub Actions runners, with `gh` logged in as the repository admin
-   (`gh auth switch -u Akshay-Dongare`):
+4. Log in to `gh` as an admin of your copy of this repository. Then register a runner on each
+   VM for that repository:
 
    ```bash
-   ansible-playbook ansible/runners.yml
+   ansible-playbook ansible/runners.yml -e repository=<owner>/<repo>
    ```
+
+5. Store the Grafana admin password as a repository secret. `gh` asks for the value, so it stays
+   out of your shell history. Then start the monitoring stack on both VMs:
+
+   ```bash
+   gh secret set GRAFANA_ADMIN_PASSWORD
+   ```
+
+   ```bash
+   gh workflow run stack.yml -f target=both
+   ```
+
+   For alerts in Discord, also store `DISCORD_WEBHOOK_URL`, as
+   [`monitoring/README.md`](../monitoring/README.md#discord-webhook) shows.
+
+SSH keeps the VMs' host keys in `~/.cache/coffee-pipeline/known_hosts`, not in
+`~/.ssh/known_hosts`. If you rebuild a VM at the same address, remove its old key:
+
+```bash
+ssh-keygen -R <vm-address> -f ~/.cache/coffee-pipeline/known_hosts
+```
 
 ## provision.yml
 
@@ -41,10 +59,10 @@ reservation.
 - Installs `docker.io`, `docker-compose-v2`, `docker-buildx`, `nftables`, `ansible-core`,
   `python3`, and `curl`. Without buildx, `docker build` falls back to the deprecated legacy
   builder. nginx runs as a container in the [compose stack](../deploy/README.md).
-- Creates `gh-runner`, a local system user that may run Docker and owns `/opt/coffee`. The VM host
-  resolves directory accounts through sssd, so a plain name such as `runner` can be a real person's
-  user name. The hyphen rules that out, and the playbook refuses any deploy user that resolves
-  from the directory instead of `/etc/passwd`.
+- Creates `gh-runner`, a local system user that can run Docker and owns `/opt/coffee`. On a host
+  that resolves directory accounts, through sssd for example, a plain name such as `runner` can
+  be a real person's user name. The hyphen rules that out, and the playbook refuses any deploy
+  user that resolves from the directory instead of `/etc/passwd`.
 - Lets one outside address reach the app port, as [The app port](#the-app-port) describes.
 
 A second run reports `changed=0`.
@@ -85,12 +103,12 @@ CI runs on GitHub's hosted runners, and the release, canary, and stack workflows
 - The one-hour registration token comes from the control node's `gh` inside the run, with
   logging off, so it never appears in output. Logging off also hides `gh`'s errors, so the
   playbook first makes sure that `gh` is an admin of the repository, and says why when it is not.
-- The VM image's sudo rule covers root only and the runner's `config.sh` refuses root, so root
-  registers the runner through `runuser`.
+- The runner's `config.sh` refuses root, and some sudo rules allow root only, so root registers
+  the runner as `gh-runner` through `runuser`.
 - `--replace` re-registers a reimaged VM under its old name. A re-run on a registered VM
   changes nothing.
 
-Those workflows reach the runners only while a reservation is up.
+Those workflows run only while the VMs are up.
 
 ## stack.yml
 

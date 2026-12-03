@@ -1,6 +1,6 @@
 ---
-# Registers a GitHub Actions runner on each VM; run from the control node with --ask-become-pass.
-# The registration token comes from the control node's gh, logged in as the repository admin.
+# Registers a GitHub Actions runner on each VM for -e repository=<owner>/<repo>. The registration
+# token comes from the control node's gh, logged in as an admin of that repository.
 - name: Register self-hosted GitHub Actions runners
   hosts: vms
   become: true
@@ -73,7 +73,7 @@
         quiet: true
       when: not registration.stat.exists
 
-    # The VM image's sudo rule covers root only, and config.sh refuses root, so root drops to the runner user.
+    # config.sh refuses root, and some sudo rules allow root only, so root drops to the runner user.
     - name: Register the runner with the repository
       ansible.builtin.command:
         argv:

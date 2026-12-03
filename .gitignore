@@ -22,5 +22,5 @@ coverage/
 # Python bytecode
 __pycache__/
 
-# Per-reservation VM addresses
+# Your VMs' addresses and SSH user
 ansible/inventory.ini
