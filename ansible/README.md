@@ -83,7 +83,8 @@ CI runs on GitHub's hosted runners, and the release, canary, and stack workflows
 - The runner runs as `gh-runner` under systemd, labelled `staging` or `production` plus `vm`,
   on top of GitHub's `self-hosted`, `Linux`, and `X64`.
 - The one-hour registration token comes from the control node's `gh` inside the run, with
-  logging off, so it never appears in output.
+  logging off, so it never appears in output. Logging off also hides `gh`'s errors, so the
+  playbook first makes sure that `gh` is an admin of the repository, and says why when it is not.
 - The VM image's sudo rule covers root only and the runner's `config.sh` refuses root, so root
   registers the runner through `runuser`.
 - `--replace` re-registers a reimaged VM under its old name. A re-run on a registered VM

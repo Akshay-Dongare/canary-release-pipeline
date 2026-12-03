@@ -49,6 +49,30 @@
         path: "{{ runner_dir }}/.runner"
       register: registration
 
+    # The registration below runs with logging off, which also hides gh's errors, so read gh's
+    # access first. The read changes nothing, so it also runs in check mode.
+    - name: Ask the control node's gh whether it is an admin of the repository
+      ansible.builtin.command:
+        argv: [gh, api, "repos/{{ repository }}", --jq, .permissions.admin]
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      register: repo_admin
+      changed_when: false
+      failed_when: false
+      when: not registration.stat.exists
+
+    - name: Require gh to be an admin of the repository
+      ansible.builtin.assert:
+        that: repo_admin.stdout == "true"
+        fail_msg: >-
+          The control node's gh cannot register runners for {{ repository }}. Make sure that gh is
+          installed and logged in as an admin of your copy of this repository, and pass that
+          repository as -e repository=<owner>/<repo>. The admin check returned:
+          {{ (repo_admin.stdout or repo_admin.stderr or repo_admin.msg | default('nothing')) | trim }}
+        quiet: true
+      when: not registration.stat.exists
+
     # The VM image's sudo rule covers root only, and config.sh refuses root, so root drops to the runner user.
     - name: Register the runner with the repository
       ansible.builtin.command:
