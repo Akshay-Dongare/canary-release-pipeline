@@ -7,6 +7,11 @@ mocked data, and order tracking. GitHub Actions lints and tests every change, an
 playbook configures the staging environment, and the app ships as a container through canary
 releases that Prometheus metrics promote or roll back.
 
+The 1:45 demo shows release 0.1.3 promoted by its canary, its fix live on production, and
+release 0.1.4 rolled back by its canary:
+
+https://github.com/user-attachments/assets/36af25ad-3fcd-4be5-be0b-4e39cf92d664
+
 ## Results
 
 Two releases show both outcomes of the canary gate on production. In each, the canary took 10%
