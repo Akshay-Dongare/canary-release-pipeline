@@ -16,7 +16,7 @@ services:
     profiles: [canary]
 
   nginx:
-    image: nginx:1.31.9-alpine
+    image: nginx:1.31.10-alpine
     restart: unless-stopped
     # IPv4 only: a port with no address also listens on IPv6, where Docker's proxy can carry
     # visitors past the app port rule (ansible/files/coffee-app-firewall.sh), which is IPv4 only.
