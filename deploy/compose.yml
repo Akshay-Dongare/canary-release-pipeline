@@ -16,7 +16,7 @@ services:
     profiles: [canary]
 
   nginx:
-    image: nginx:1.31.10-alpine
+    image: nginx:1.31.11-alpine
     restart: unless-stopped
     # IPv4 only: a port with no address also listens on IPv6, where Docker's proxy can carry
     # visitors past the app port rule (ansible/files/coffee-app-firewall.sh), which is IPv4 only.
@@ -31,7 +31,7 @@ services:
 
   # Monitoring publishes on loopback only; reach it through an SSH tunnel.
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -61,7 +61,7 @@ services:
       - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.0
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
